@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"context"
 	"regexp"
 	"testing"
 
@@ -74,5 +75,45 @@ func TestGetMonitors(t *testing.T) {
 		if _, err := getMonitors([]string{bad}); err == nil {
 			t.Errorf("getMonitors(%q) succeeded; want error", bad)
 		}
+	}
+}
+
+func TestCmdRunErrors(t *testing.T) {
+	ctx := context.Background()
+	tests := []struct {
+		name string
+		run  func() error
+	}{
+		{"monitor-inverters no monitors", func() error { return (&MonitorInvertersCmd{}).Run(ctx) }},
+		{"monitor-inverters bad modbus id", func() error {
+			return (&MonitorInvertersCmd{Monitors: []string{"/dev/null,Q1,x"}, ModbusID: 300}).Run(ctx)
+		}},
+		{"monitor-inverters bad parity", func() error {
+			return (&MonitorInvertersCmd{Monitors: []string{"/dev/null,Q1,x"}, Parity: "X"}).Run(ctx)
+		}},
+		{"monitor-batteries no output", func() error { return (&MonitorBatteriesCmd{}).Run(ctx) }},
+		{"monitor-batteries bad bms", func() error {
+			return (&MonitorBatteriesCmd{WebServerAddress: "127.0.0.1:0", BMSType: "unknown"}).Run(ctx)
+		}},
+		{"inverter-query bad parity", func() error {
+			return (&InverterQueryCmd{InverterType: "pi30", Parity: "X"}).Run(ctx)
+		}},
+		{"inverter-query bad device type", func() error {
+			return (&InverterQueryCmd{InverterType: "pi30", Parity: "N", Address: []string{"/dev/null"}, DeviceType: "unknown"}).Run(ctx)
+		}},
+		{"modbus-read id 0", (&ModbusReadCmd{ID: 0}).Run},
+		{"modbus-read count > 125", (&ModbusReadCmd{ID: 1, Count: 126}).Run},
+		{"modbus-read both -o and -O", (&ModbusReadCmd{ID: 1, Count: 1, OutputFormat: "u16", OutputFormatFile: "f"}).Run},
+		{"battery-info bad bms", func() error { return (&BatteryInfoCmd{BMSType: "unknown"}).Run(ctx) }},
+		{"forward bad device type", func() error {
+			return (&ForwardCmd{Controller: "/dev/null", Subordinate: "/dev/null", DeviceType: "unknown"}).Run(ctx)
+		}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if err := tc.run(); err == nil {
+				t.Fatalf("expected error, got nil")
+			}
+		})
 	}
 }

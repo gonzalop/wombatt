@@ -15,17 +15,21 @@ const (
 	modbusExtraInfoRegisterCount uint8  = 23
 )
 
+// EG4LLv2 implements the BMS interface for EG4 LLv2 and LifePower4 v2 batteries.
 type EG4LLv2 struct {
 }
 
+// NewEG4LLv2 returns a new EG4LLv2 BMS instance.
 func NewEG4LLv2() BMS {
 	return &EG4LLv2{}
 }
 
+// InfoInstance returns an empty EG4BatteryInfo struct.
 func (*EG4LLv2) InfoInstance() any {
 	return &EG4BatteryInfo{}
 }
 
+// DefaultProtocol returns the default Modbus protocol for deviceType.
 func (*EG4LLv2) DefaultProtocol(deviceType string) string {
 	switch deviceType {
 	case "tcp":
@@ -35,7 +39,8 @@ func (*EG4LLv2) DefaultProtocol(deviceType string) string {
 	}
 }
 
-func (e *EG4LLv2) ReadInfo(ctx context.Context, reader modbus.RegisterReader, id uint8, timeout time.Duration) (any, error) {
+// ReadInfo reads the basic battery information registers from unit id.
+func (*EG4LLv2) ReadInfo(ctx context.Context, reader modbus.RegisterReader, id uint8, timeout time.Duration) (any, error) {
 	var info EG4ModbusBatteryInfo
 	if err := readModbusStruct(ctx, &info, reader, id, timeout, modbusBasicInfoAddress, modbusBasicInfoRegisterCount); err != nil {
 		return nil, err
@@ -46,7 +51,8 @@ func (e *EG4LLv2) ReadInfo(ctx context.Context, reader modbus.RegisterReader, id
 	return &result, nil
 }
 
-func (e *EG4LLv2) ReadExtraInfo(ctx context.Context, reader modbus.RegisterReader, id uint8, timeout time.Duration) (any, error) {
+// ReadExtraInfo reads the extended battery information registers from unit id.
+func (*EG4LLv2) ReadExtraInfo(ctx context.Context, reader modbus.RegisterReader, id uint8, timeout time.Duration) (any, error) {
 	var extra EG4ModbusExtraBatteryInfo
 	if err := readModbusStruct(ctx, &extra, reader, id, timeout, modbusExtraInfoAddress, modbusExtraInfoRegisterCount); err != nil {
 		return nil, err
@@ -54,6 +60,7 @@ func (e *EG4LLv2) ReadExtraInfo(ctx context.Context, reader modbus.RegisterReade
 	return &extra, nil
 }
 
+// EG4ModbusBatteryInfo maps the holding registers starting at address 0.
 type EG4ModbusBatteryInfo struct {
 	// The following fields must be in the same order as the Modbus registers available
 	// starting at address 0 and reading 39 registers.
@@ -86,11 +93,13 @@ type EG4ModbusBatteryInfo struct {
 	// end of Modbus fields.
 }
 
+// EG4BatteryInfo combines EG4ModbusBatteryInfo with computed cell VoltageStats.
 type EG4BatteryInfo struct {
 	EG4ModbusBatteryInfo
 	VoltageStats
 }
 
+// EG4ModbusExtraBatteryInfo maps the holding registers starting at address 105.
 type EG4ModbusExtraBatteryInfo struct {
 	Model           [24]byte `name:"model" type:"string"`
 	FirmwareVersion [6]byte  `name:"firmware_version" type:"string"`

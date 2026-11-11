@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log"
 	"os"
 	"strings"
 	"time"
@@ -13,6 +12,7 @@ import (
 	"wombatt/internal/common"
 )
 
+// InverterQueryCmd holds the flags for the inverter-query command.
 type InverterQueryCmd struct {
 	Address      []string      `short:"p" required:"" help:"Ports or addresses used for communication with the inverters"`
 	Command      []string      `short:"c" required:"" help:"Commands to send to the inverters"`
@@ -27,15 +27,25 @@ type InverterQueryCmd struct {
 	ModbusID     int           `short:"i" default:"1" help:"Modbus slave ID"`
 }
 
-func (cmd *InverterQueryCmd) Run(globals *Globals, ctx context.Context) error {
+// Run executes the inverter-query command.
+func (cmd *InverterQueryCmd) Run(ctx context.Context) error {
 	driver := inverterDrivers[cmd.InverterType] // kong's enum only allows known types.
+	mode, err := common.NewSerialMode(int(cmd.BaudRate), cmd.DataBits, cmd.StopBits, cmd.Parity)
+	if err != nil {
+		return err
+	}
 	var failed error
 	for _, dev := range cmd.Address {
 		if ctx.Err() != nil {
 			return nil
 		}
 		err := func(dev string) error {
-			port, err := common.NewPort(dev, cmd.DeviceType, int(cmd.BaudRate), cmd.DataBits, cmd.StopBits, cmd.Parity)
+			port, err := common.OpenPort(&common.PortOptions{
+				Address:     dev,
+				Mode:        mode,
+				Type:        common.DeviceTypeFromString[cmd.DeviceType],
+				ReadTimeout: cmd.ReadTimeout,
+			})
 			if err != nil {
 				return err
 			}
@@ -51,10 +61,7 @@ func (cmd *InverterQueryCmd) Run(globals *Globals, ctx context.Context) error {
 			failed = errors.Join(failed, err)
 		}
 	}
-	if failed != nil {
-		log.Fatal(failed)
-	}
-	return nil
+	return failed
 }
 
 func processQueryResults(dev string, commands []string, results []any, errs []error, out io.Writer) error {

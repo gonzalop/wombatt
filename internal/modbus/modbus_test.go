@@ -104,7 +104,7 @@ func TestRunCommands_ContextCancellation(t *testing.T) {
 	goroutineExited := make(chan struct{})
 
 	go func() {
-		results, errs := RunCommands(ctx, port, "ModbusTCP", 1, []string{"cmd1", "cmd2"}, func(reader RegisterReader, id uint8, cmd string) (any, error) {
+		results, errs := RunCommands(ctx, port, "ModbusTCP", 1, []string{"cmd1", "cmd2"}, func(_ RegisterReader, _ uint8, _ string) (any, error) {
 			close(started)
 			<-unblock
 			return "ok", nil

@@ -23,7 +23,7 @@ func (m *mockReader) setRegisterData(addr uint16, value []byte) {
 	m.data[addr] = value
 }
 
-func (m *mockReader) ReadInputRegisters(id uint8, addr uint16, count uint8) ([]byte, error) {
+func (m *mockReader) ReadInputRegisters(_ uint8, addr uint16, count uint8) ([]byte, error) {
 	result := make([]byte, count*2)
 	for i := uint16(0); i < uint16(count); i++ {
 		if val, ok := m.data[addr+i]; ok {
@@ -35,7 +35,7 @@ func (m *mockReader) ReadInputRegisters(id uint8, addr uint16, count uint8) ([]b
 	return result, nil
 }
 
-func (m *mockReader) ReadHoldingRegisters(id uint8, addr uint16, count uint8) ([]byte, error) {
+func (m *mockReader) ReadHoldingRegisters(_ uint8, _ uint16, _ uint8) ([]byte, error) {
 	return nil, fmt.Errorf("ReadHoldingRegisters not implemented for mockReader")
 }
 

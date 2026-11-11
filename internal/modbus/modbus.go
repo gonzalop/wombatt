@@ -54,6 +54,7 @@ func Uint32LowWordFirst(b []byte) uint32 {
 	return uint32(binary.BigEndian.Uint16(b[2:4]))<<16 | uint32(binary.BigEndian.Uint16(b[0:2]))
 }
 
+// Supported Modbus protocol names.
 const (
 	RTUProtocol        = "ModbusRTU"
 	TCPProtocol        = "ModbusTCP"

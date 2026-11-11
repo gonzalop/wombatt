@@ -206,7 +206,7 @@ type blockingReader struct {
 	blockCh chan struct{}
 }
 
-func (b *blockingReader) ReadHoldingRegisters(id uint8, start uint16, count uint8) ([]byte, error) {
+func (b *blockingReader) ReadHoldingRegisters(_ uint8, _ uint16, _ uint8) ([]byte, error) {
 	if b.blockCh != nil {
 		<-b.blockCh
 	}
@@ -266,6 +266,6 @@ type testReader struct {
 	data []byte
 }
 
-func (r *testReader) ReadHoldingRegisters(id uint8, start uint16, count uint8) ([]byte, error) {
+func (r *testReader) ReadHoldingRegisters(_ uint8, _ uint16, _ uint8) ([]byte, error) {
 	return r.data, nil
 }

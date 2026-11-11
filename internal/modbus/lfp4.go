@@ -16,6 +16,7 @@ type LFP4 struct {
 	port common.Port
 }
 
+// NewLFP4 creates a RegisterReader for the EG4 LifePower4 protocol over port.
 func NewLFP4(port common.Port) RegisterReader {
 	return &LFP4{port: port}
 }
@@ -41,8 +42,8 @@ func (t *LFP4) ReadHoldingRegisters(id uint8, start uint16, count uint8) ([]byte
 
 // ReadInputRegisters requests 'count' input registers from unit 'id' from the 'start' memory address.
 // and reads the response back. For LFP4, this is the same as ReadHoldingRegisters.
-func (r *LFP4) ReadInputRegisters(id uint8, start uint16, count uint8) ([]byte, error) {
-	return r.readRegisters(id, start, count)
+func (t *LFP4) ReadInputRegisters(id uint8, start uint16, count uint8) ([]byte, error) {
+	return t.readRegisters(id, start, count)
 }
 
 // ReadRegisters sends the cid2 command to unit id and returns the response.
@@ -64,7 +65,8 @@ func (t *LFP4) readRegisters(id uint8, _ uint16, cid2 uint8) ([]byte, error) {
 	return data, nil
 }
 
-func (t *LFP4) ReadResponse(id uint8) ([]byte, error) {
+// ReadResponse reads and validates an ASCII LFP4 response frame from the port.
+func (t *LFP4) ReadResponse(_ uint8) ([]byte, error) {
 	header, length, err := t.readHeader()
 	if err != nil {
 		return nil, err
@@ -154,8 +156,10 @@ func asciiToBin(ascii []byte) (int, error) {
 	return result, nil
 }
 
+// LFP4ReturnCode represents the RTN status byte in an LFP4 response header.
 type LFP4ReturnCode uint8
 
+// LFP4 return codes.
 const (
 	Normal LFP4ReturnCode = iota
 	VersionError

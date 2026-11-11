@@ -179,10 +179,12 @@ func CRC(data []byte) uint16 {
 	return crc16
 }
 
+// RTU implements RegisterReader for the Modbus RTU protocol.
 type RTU struct {
 	port common.Port
 }
 
+// NewRTU creates a new Modbus RTU RegisterReader over port.
 func NewRTU(port common.Port) RegisterReader {
 	return &RTU{port: port}
 }

@@ -15,6 +15,7 @@ import (
 	"go.bug.st/serial"
 )
 
+// TestPort is an in-memory Port implementation used in tests.
 type TestPort struct {
 	reader io.Reader
 	writer io.Writer
@@ -34,23 +35,27 @@ func (tp *TestPort) Write(b []byte) (n int, err error) {
 	return tp.writer.Write(b)
 }
 
+// ReopenWithBackoff is a no-op for TestPort.
 func (*TestPort) ReopenWithBackoff(context.Context) error {
 	return nil
 }
 
+// ResetInputBuffer is a no-op for TestPort.
 func (*TestPort) ResetInputBuffer() error {
 	return nil
 }
 
+// SetReadTimeout is a no-op for TestPort.
 func (*TestPort) SetReadTimeout(time.Duration) error {
 	return nil
 }
 
-func (p *TestPort) Type() DeviceType {
-	return p.dtype
-
+// Type returns the configured DeviceType for TestPort.
+func (tp *TestPort) Type() DeviceType {
+	return tp.dtype
 }
 
+// Close is a no-op for TestPort.
 func (*TestPort) Close() error {
 	return nil
 }
@@ -60,7 +65,7 @@ type DeviceType int
 
 const (
 	// TestByteDevice is a device type used for testing purposes.
-	TestByteDevice DeviceType = iota
+	TestByteDevice DeviceType = iota + 1
 	// SerialDevice represents a serial port device.
 	SerialDevice
 	// HidRawDevice represents a HID raw device.
@@ -68,6 +73,7 @@ const (
 	// TCPDevice represents a TCP network device.
 	TCPDevice
 
+	// DefaultMaxBackoffInterval caps the exponential backoff delay when reopening a port.
 	DefaultMaxBackoffInterval = 20 * time.Second
 )
 
@@ -240,7 +246,7 @@ func OpenPort(opts *PortOptions) (Port, error) {
 	}
 	c, err := open(opts)
 	if err != nil {
-		return nil, fmt.Errorf("error opening '%s': %v", opts.Address, err)
+		return nil, fmt.Errorf("error opening '%s': %w", opts.Address, err)
 	}
 	return c, nil
 }
@@ -351,11 +357,8 @@ func (p *internalPort) SetReadTimeout(d time.Duration) error {
 	return nil
 }
 
-// NewPort creates a new Port instance with the specified parameters.
-// It handles serial port settings (baud rate, data bits, stop bits, parity)
-// and determines the device type (serial, TCP, HID raw).
-// It returns the initialized Port and an error if any parameter is invalid.
-func NewPort(portName, deviceType string, baudRate, dataBits, stopBits int, parity string) (Port, error) {
+// NewSerialMode creates a serial.Mode after validating the parity string ("N", "E", or "O").
+func NewSerialMode(baudRate, dataBits, stopBits int, parity string) (*serial.Mode, error) {
 	var serialParity serial.Parity
 	switch strings.ToUpper(parity) {
 	case "N":
@@ -368,24 +371,10 @@ func NewPort(portName, deviceType string, baudRate, dataBits, stopBits int, pari
 		return nil, fmt.Errorf("invalid parity: %s", parity)
 	}
 
-	mode := &serial.Mode{
+	return &serial.Mode{
 		BaudRate: baudRate,
 		DataBits: dataBits,
 		StopBits: serial.StopBits(stopBits),
 		Parity:   serialParity,
-	}
-
-	portType, ok := DeviceTypeFromString[strings.ToLower(deviceType)]
-	if !ok {
-		return nil, fmt.Errorf("invalid device type: %s", deviceType)
-	}
-	address := portName
-
-	opts := &PortOptions{
-		Mode:    mode,
-		Type:    portType,
-		Address: address,
-	}
-
-	return OpenPort(opts)
+	}, nil
 }

@@ -18,11 +18,6 @@ type mockModbusClient struct {
 	modbus.RegisterReader // This line ensures the import is used
 }
 
-func (m *mockModbusClient) ReadRegisters(address, quantity uint16) ([]byte, error) {
-	args := m.Called(address, quantity)
-	return args.Get(0).([]byte), args.Error(1)
-}
-
 func (m *mockModbusClient) ReadHoldingRegisters(id uint8, start uint16, count uint8) ([]byte, error) {
 	args := m.Called(id, start, count)
 	return args.Get(0).([]byte), args.Error(1)

@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/hex"
 	"fmt"
-	"log"
 	"log/slog"
 	"path/filepath"
 	"sync"
@@ -18,6 +17,7 @@ import (
 // reopenPause is how long forward waits after reopening a port that failed.
 var reopenPause = 500 * time.Millisecond
 
+// ForwardCmd holds the flags for the forward command.
 type ForwardCmd struct {
 	Controller  string `name:"controller-port" required:"" help:"Serial port or address of the controller"`
 	Subordinate string `name:"subordinate-port" required:"" help:"Serial port or address of the subordinate device"`
@@ -25,10 +25,11 @@ type ForwardCmd struct {
 	DeviceType  string `short:"T" default:"serial" enum:"${device_types}" help:"One of ${device_types}"`
 }
 
-func (cmd *ForwardCmd) Run(globals *Globals, ctx context.Context) error {
+// Run executes the forward command.
+func (cmd *ForwardCmd) Run(ctx context.Context) error {
 	controller, subordinate, err := cmd.openPorts()
 	if err != nil {
-		log.Fatalf("error initializing: %v\n", err)
+		return fmt.Errorf("error initializing: %w", err)
 	}
 	// Closing the ports unblocks any pending read once we are asked to stop.
 	context.AfterFunc(ctx, func() {

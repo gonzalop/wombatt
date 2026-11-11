@@ -12,21 +12,26 @@ const (
 	alarmInfoCommand   uint8 = 0x44
 )
 
+// LFP4 implements the BMS interface for EG4 LifePower4 v1 batteries.
 type LFP4 struct {
 }
 
+// NewLFP4 returns a new LFP4 BMS instance.
 func NewLFP4() BMS {
 	return &LFP4{}
 }
 
+// InfoInstance returns an empty LFP4AnalogValueBatteryInfo struct.
 func (*LFP4) InfoInstance() any {
 	return &LFP4AnalogValueBatteryInfo{}
 }
 
+// DefaultProtocol returns the default protocol ("lifepower4") for LifePower4 v1 batteries.
 func (*LFP4) DefaultProtocol(_ string) string {
 	return "lifepower4"
 }
 
+// ReadInfo reads the analog battery information from unit id.
 func (*LFP4) ReadInfo(ctx context.Context, reader modbus.RegisterReader, id uint8, timeout time.Duration) (any, error) {
 	var result LFP4AnalogValueBatteryInfo
 	if _, err := readIntoStruct(ctx, &result, reader, timeout, id, 0, analogValueCommand); err != nil {
@@ -35,6 +40,7 @@ func (*LFP4) ReadInfo(ctx context.Context, reader modbus.RegisterReader, id uint
 	return &result, nil
 }
 
+// ReadExtraInfo reads the alarm information from unit id.
 func (*LFP4) ReadExtraInfo(ctx context.Context, reader modbus.RegisterReader, id uint8, timeout time.Duration) (any, error) {
 	var extra LFP4AlarmInfo
 	if _, err := readIntoStruct(ctx, &extra, reader, timeout, id, 0, alarmInfoCommand); err != nil {
@@ -43,6 +49,7 @@ func (*LFP4) ReadExtraInfo(ctx context.Context, reader modbus.RegisterReader, id
 	return &extra, nil
 }
 
+// LFP4AnalogValueBatteryInfo holds the analog telemetry fields for a LifePower4 battery.
 type LFP4AnalogValueBatteryInfo struct {
 	// https://eg4electronics.com/backend/wp-content/uploads/2023/04/EG4_LifePower4_Communication_Protocol.pdf
 	DataFlag          uint8      `name:"alarm_flag" flags:"0x80,0x40,0x20,0x10,0x08,0x04,no unread alarms,unread alarms"`
@@ -76,6 +83,7 @@ type LFP4AnalogValueBatteryInfo struct {
 	CumDischargeTimes uint16     `name:"cumulative_discharge_times" unit:"h"`
 }
 
+// LFP4AlarmInfo holds the alarm status fields for a LifePower4 battery.
 type LFP4AlarmInfo struct {
 	DataFlag               uint8     `name:"alarm_flag" flags:"0x80,0x40,0x20,0x10,0x08,0x04,no unread alarms,unread alarms"`
 	_                      uint8     `name:"pack_group"`

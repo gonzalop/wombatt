@@ -1,7 +1,6 @@
-package bms
-
 // Package bms provides interfaces and implementations for interacting with various Battery Management Systems (BMS).
 // It defines common operations like reading battery information and provides a factory for creating BMS instances.
+package bms
 
 import (
 	"bytes"
@@ -19,6 +18,7 @@ import (
 	"wombatt/internal/modbus"
 )
 
+// Supported BMS types and cell count constants.
 const (
 	EG4LLv2BMS     = "EG4LLv2"
 	Lifepower4BMS  = "lifepower4"

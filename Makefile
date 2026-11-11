@@ -104,7 +104,7 @@ test-coverage: | gotestsum ; $(info $(M) running coverage tests…) @ ## Run cov
 
 .PHONY: revive-run
 revive-run: | revive ; $(info $(M) running revive…) @
-	$Q revive
+	$Q revive ./...
 
 .PHONY: fmt
 fmt: | goimports ; $(info $(M) running gofmt…) @ ## Run gofmt on all source files

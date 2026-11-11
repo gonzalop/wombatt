@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
 	"log/slog"
 	"os"
 	"strings"
@@ -15,8 +14,11 @@ import (
 	"wombatt/internal/mqttha"
 	"wombatt/internal/pi30"
 	"wombatt/internal/web"
+
+	"go.bug.st/serial"
 )
 
+// MonitorInvertersCmd holds the flags for the monitor-inverters command.
 type MonitorInvertersCmd struct {
 	MQTTFlags `embed:""`
 
@@ -36,25 +38,29 @@ type MonitorInvertersCmd struct {
 	ModbusID   int    `short:"i" default:"1" help:"Modbus slave ID (only used for solark, eg4_18kpv, and eg4_6000xp inverters)"`
 }
 
-func (cmd *MonitorInvertersCmd) Run(globals *Globals, ctx context.Context) error {
+// Run executes the monitor-inverters command.
+func (cmd *MonitorInvertersCmd) Run(ctx context.Context) error {
 	if len(cmd.Monitors) == 0 {
 		return fmt.Errorf("missing inverter ports")
 	}
 	if cmd.ModbusID < 0 || cmd.ModbusID > 255 {
 		return fmt.Errorf("invalid modbus ID: %d", cmd.ModbusID)
 	}
+	mode, err := common.NewSerialMode(int(cmd.BaudRate), cmd.DataBits, cmd.StopBits, cmd.Parity)
+	if err != nil {
+		return err
+	}
 
 	monitors, err := getMonitors(cmd.Monitors)
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 	var client *mqttha.Client
 	if cmd.MQTTBroker != "" {
 		var err error
 		client, err = mqttha.Connect(cmd.MQTTBroker, cmd.MQTTUser, cmd.MQTTPassword)
 		if err != nil {
-			log.Fatalf("error connecting to MQTT broker at %s: %v\n", cmd.MQTTBroker, err)
-
+			return fmt.Errorf("error connecting to MQTT broker at %s: %w", cmd.MQTTBroker, err)
 		}
 		defer client.Disconnect(250 * time.Millisecond)
 	}
@@ -62,7 +68,7 @@ func (cmd *MonitorInvertersCmd) Run(globals *Globals, ctx context.Context) error
 	if len(cmd.WebServerAddress) > 0 {
 		webServer = web.NewServer(cmd.WebServerAddress, "/inverter/")
 		if err := webServer.Start(); err != nil {
-			log.Fatalf("%v", err)
+			return err
 		}
 		defer func() {
 			slog.Info("shutting down web server...")
@@ -75,7 +81,7 @@ func (cmd *MonitorInvertersCmd) Run(globals *Globals, ctx context.Context) error
 		m.client = client
 		m.webServer = webServer
 	}
-	return runInverterMonitor(ctx, cmd, monitors)
+	return runInverterMonitor(ctx, cmd, mode, monitors)
 }
 
 type inverterMonitor struct {
@@ -88,7 +94,7 @@ type inverterMonitor struct {
 	webServer *web.Server
 }
 
-func runInverterMonitor(ctx context.Context, cmd *MonitorInvertersCmd, monitors []*inverterMonitor) error {
+func runInverterMonitor(ctx context.Context, cmd *MonitorInvertersCmd, mode *serial.Mode, monitors []*inverterMonitor) error {
 	var wg sync.WaitGroup
 	if monitors[0].client != nil {
 		invertersDiscoveryConfig(ctx, cmd.MQTTTopicPrefix, monitors)
@@ -113,19 +119,24 @@ func runInverterMonitor(ctx context.Context, cmd *MonitorInvertersCmd, monitors 
 					if ctx.Err() != nil {
 						return
 					}
-					port, err := common.NewPort(m.Device, cmd.DeviceType, int(cmd.BaudRate), cmd.DataBits, cmd.StopBits, cmd.Parity)
+					port, err := common.OpenPort(&common.PortOptions{
+						Address:     m.Device,
+						Mode:        mode,
+						Type:        common.DeviceTypeFromString[cmd.DeviceType],
+						ReadTimeout: cmd.ReadTimeout,
+					})
 					if err != nil {
 						slog.Error("error opening device", "device", m.Device, "error", err)
 						responses[i] = newCmdResponse(m, nil, []error{err})
 						return
 					}
 					defer port.Close()
-					ctx_to, cancel := context.WithTimeout(ctx, cmd.ReadTimeout)
+					ctxTo, cancel := context.WithTimeout(ctx, cmd.ReadTimeout)
 					defer cancel()
 
 					slog.Info("fetching info from inverter", "inverter-name", m.Device, "inverter-type", m.InverterType, "commands", m.Commands)
 					// getMonitors already checked that the inverter type exists.
-					results, errs := inverterDrivers[m.InverterType].run(ctx_to, port, cmd.Protocol, uint8(cmd.ModbusID), m.Commands)
+					results, errs := inverterDrivers[m.InverterType].run(ctxTo, port, cmd.Protocol, uint8(cmd.ModbusID), m.Commands)
 
 					if ctx.Err() != nil {
 						return

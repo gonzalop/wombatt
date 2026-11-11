@@ -206,7 +206,7 @@ type blockingReadWriter struct {
 	readDelay time.Duration
 }
 
-func (b *blockingReadWriter) Read(p []byte) (n int, err error) {
+func (b *blockingReadWriter) Read(_ []byte) (n int, err error) {
 	time.Sleep(b.readDelay)
 	return 0, fmt.Errorf("read timeout")
 }

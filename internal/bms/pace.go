@@ -15,17 +15,21 @@ const (
 	paceExtraInfoRegisterCount uint8  = 30
 )
 
+// Pace implements the BMS interface for Pace Modbus batteries.
 type Pace struct {
 }
 
+// NewPace returns a new Pace BMS instance.
 func NewPace() BMS {
 	return &Pace{}
 }
 
+// InfoInstance returns an empty PaceBatteryInfo struct.
 func (*Pace) InfoInstance() any {
 	return &PaceBatteryInfo{}
 }
 
+// DefaultProtocol returns the default Modbus protocol for deviceType.
 func (*Pace) DefaultProtocol(deviceType string) string {
 	switch deviceType {
 	case "tcp":
@@ -35,7 +39,8 @@ func (*Pace) DefaultProtocol(deviceType string) string {
 	}
 }
 
-func (e *Pace) ReadInfo(ctx context.Context, reader modbus.RegisterReader, id uint8, timeout time.Duration) (any, error) {
+// ReadInfo reads the basic battery information registers from unit id.
+func (*Pace) ReadInfo(ctx context.Context, reader modbus.RegisterReader, id uint8, timeout time.Duration) (any, error) {
 	var info PaceModbusBatteryInfo
 	if err := readModbusStruct(ctx, &info, reader, id, timeout, paceBasicInfoAddress, paceBasicInfoRegisterCount); err != nil {
 		return nil, err
@@ -45,7 +50,8 @@ func (e *Pace) ReadInfo(ctx context.Context, reader modbus.RegisterReader, id ui
 	return &result, nil
 }
 
-func (e *Pace) ReadExtraInfo(ctx context.Context, reader modbus.RegisterReader, id uint8, timeout time.Duration) (any, error) {
+// ReadExtraInfo reads the extended battery information registers from unit id.
+func (*Pace) ReadExtraInfo(ctx context.Context, reader modbus.RegisterReader, id uint8, timeout time.Duration) (any, error) {
 	var extra PaceModbusExtraBatteryInfo
 	if err := readModbusStruct(ctx, &extra, reader, id, timeout, paceExtraInfoAddress, paceExtraInfoRegisterCount); err != nil {
 		return nil, err
@@ -53,6 +59,7 @@ func (e *Pace) ReadExtraInfo(ctx context.Context, reader modbus.RegisterReader, 
 	return &extra, nil
 }
 
+// PaceModbusBatteryInfo maps the holding registers starting at address 0.
 type PaceModbusBatteryInfo struct {
 	// The following fields must be in the same order as the Modbus registers available
 	// starting at address 0 and reading 37 registers.
@@ -79,11 +86,13 @@ type PaceModbusBatteryInfo struct {
 	// Note: there are more documented R/W registers starting at address 60. See the doc.
 }
 
+// PaceBatteryInfo combines PaceModbusBatteryInfo with computed cell VoltageStats.
 type PaceBatteryInfo struct {
 	PaceModbusBatteryInfo
 	VoltageStats
 }
 
+// PaceModbusExtraBatteryInfo maps the holding registers starting at address 150.
 type PaceModbusExtraBatteryInfo struct {
 	Version [20]byte `name:"firmware_version" type:"string"`
 	ModelSN [20]byte `name:"model_sn" type:"string"`

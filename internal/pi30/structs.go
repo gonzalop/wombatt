@@ -6,10 +6,12 @@ type ResponseChecker interface {
 	Valid() bool
 }
 
+// EmptyResponse holds an ACK/NAK response for commands without structured telemetry.
 type EmptyResponse struct {
 	AckOrNak string `desc:"response"`
 }
 
+// Q1Response holds the parsed response for the PI30 Q1 command.
 type Q1Response struct {
 	EndOfAbsorbCharging    int16 `name:"end_of_absorb_charging" desc:"Time until the end of absorb charging" unit:"s" icon:"mdi:clock-time-two-outline"`
 	EndOfFloatCharging     int16 `name:"end_of_float_charging" desc:"Time until the end of float charging" unit:"s" icon:"mdi:clock-time-two-outline"`
@@ -31,6 +33,7 @@ type Q1Response struct {
 	// Rest of fields in the response are ignored
 }
 
+// QPIGSResponse holds the parsed response for the PI30 QPIGS command.
 type QPIGSResponse struct {
 	GridVoltage                 float32 `name:"grid_voltage" desc:"Grid voltage" unit:"V"`
 	GridFrequency               float32 `name:"grid_frequency" desc:"Grid frequency" unit:"Hz"`
@@ -57,18 +60,21 @@ type QPIGSResponse struct {
 	// SolarFeedToGridPower        int16   `name:"solar_feed_to_grid_power" desc:"Solar feed to grid power" unit:"W"`
 }
 
+// Valid reports whether the QPIGSResponse contains non-zero voltage/frequency data.
 func (q *QPIGSResponse) Valid() bool {
 	// Some times one of two inverters has mostly zeroes in its QPIGS response
 	return (q.GridVoltage != 0.0 && q.GridFrequency != 0.0) ||
 		(q.ACOutputVoltage != 0.0 && q.ACOutputFrequency != 0.0)
 }
 
+// QPIGS2Response holds the parsed response for the PI30 QPIGS2 command.
 type QPIGS2Response struct {
 	PV2InputCurrent  float32 `name:"pv2_input_current" desc:"PV2 input current" unit:"A" icon:"mdi:current-dc"`
 	PV2InputVoltage  float32 `name:"pv2_input_voltage" desc:"PV2 input voltage" unit:"V"`
 	PV2ChargingPower int16   `name:"pv2_charging_power" desc:"PV2 charging power" unit:"W"`
 }
 
+// QPIRIResponse holds the parsed response for the PI30 QPIRI command.
 type QPIRIResponse struct {
 	GridRatingVoltage           float32 `name:"grid_rating_voltage" desc:"Grid rating voltage" unit:"V"`
 	GridRatingCurrent           float32 `name:"grid_rating_current" desc:"Grid rating current" unit:"A" icon:"mdi:current-ac"`
@@ -100,6 +106,7 @@ type QPIRIResponse struct {
 	MaxDischargingCurrent       int8    `name:"max_discharging_current" desc:"Max discharging current" unit:"A" icon:"mdi:current-dc"`
 }
 
+// QPGSResponse holds the parsed response for the PI30 QPGSn command.
 type QPGSResponse struct {
 	Instance                   int     `name:"parallel_instance_number" desc:"Parallel instance number"`
 	Serial                     string  `name:"serial_number" desc:"Serial number"`

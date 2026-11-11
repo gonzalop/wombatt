@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
 	"log/slog"
 	"strings"
 	"time"
@@ -16,6 +15,7 @@ import (
 	"go.bug.st/serial"
 )
 
+// BatteryInfoCmd holds the flags for the battery-info command.
 type BatteryInfoCmd struct {
 	Address     string        `required:"" short:"p" help:"Serial port or address used for communication"`
 	IDs         []uint        `required:"" short:"i" name:"battery-id" help:"IDs of the batteries to get info from."`
@@ -26,7 +26,8 @@ type BatteryInfoCmd struct {
 	DeviceType  string        `short:"T" default:"serial" enum:"${device_types}" help:"One of ${device_types}"`
 }
 
-func (cmd *BatteryInfoCmd) Run(globals *Globals, ctx context.Context) error {
+// Run executes the battery-info command.
+func (cmd *BatteryInfoCmd) Run(ctx context.Context) error {
 	portOptions := &common.PortOptions{
 		Address:     cmd.Address,
 		Mode:        &serial.Mode{BaudRate: int(cmd.BaudRate)},
@@ -47,7 +48,7 @@ func (cmd *BatteryInfoCmd) Run(globals *Globals, ctx context.Context) error {
 	defer port.Close()
 	reader, err := modbus.Reader(port, cmd.Protocol, string(cmd.BMSType))
 	if err != nil {
-		log.Fatal(err.Error())
+		return err
 	}
 	var failed error
 	for _, id := range cmd.IDs {
@@ -94,10 +95,7 @@ func (cmd *BatteryInfoCmd) Run(globals *Globals, ctx context.Context) error {
 		case <-time.After(50 * time.Millisecond):
 		}
 	}
-	if failed != nil {
-		log.Fatal(failed)
-	}
-	return nil
+	return failed
 }
 
 func writeBatteryInfo(bi any) {

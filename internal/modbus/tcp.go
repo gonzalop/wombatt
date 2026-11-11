@@ -10,6 +10,7 @@ import (
 	"wombatt/internal/common"
 )
 
+// TCPRTUHeader represents the 7-byte Modbus TCP MBAP header.
 type TCPRTUHeader struct {
 	TID    uint16
 	PID    uint16
@@ -19,10 +20,12 @@ type TCPRTUHeader struct {
 
 var tid atomic.Uint32
 
+// TCP implements RegisterReader for the Modbus TCP protocol.
 type TCP struct {
 	port common.Port
 }
 
+// NewTCP creates a new Modbus TCP RegisterReader over port.
 func NewTCP(port common.Port) RegisterReader {
 	return &TCP{port: port}
 }
@@ -65,6 +68,7 @@ func (t *TCP) readRegisters(id uint8, functionCode RTUFunction, start uint16, co
 	return NewRTUFrame(raw).Data(), nil
 }
 
+// ReadTCPResponse reads and validates a Modbus TCP response matching tid and unitID.
 func (t *TCP) ReadTCPResponse(tid uint16, unitID uint8) ([]byte, error) {
 	mbap := make([]byte, 7)
 	// The UnitID is not read at this moment

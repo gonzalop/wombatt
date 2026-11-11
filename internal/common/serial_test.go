@@ -36,16 +36,19 @@ func TestNewTestPort(t *testing.T) {
 	assert.Equal(t, "test write", writer.String())
 }
 
-func TestNewPort_InvalidParity(t *testing.T) {
-	_, err := common.NewPort("/dev/ttyUSB0", "serial", 9600, 8, 1, "X")
+func TestNewSerialMode_InvalidParity(t *testing.T) {
+	_, err := common.NewSerialMode(9600, 8, 1, "X")
 	assert.Error(t, err)
 	assert.Contains(t, err.Error(), "invalid parity: X")
 }
 
-func TestNewPort_InvalidDeviceType(t *testing.T) {
-	_, err := common.NewPort("/dev/ttyUSB0", "invalid_type", 9600, 8, 1, "N")
+func TestOpenPort_InvalidDeviceType(t *testing.T) {
+	_, err := common.OpenPort(&common.PortOptions{
+		Type:    common.DeviceType(99),
+		Address: "/dev/ttyUSB0",
+	})
 	assert.Error(t, err)
-	assert.Contains(t, err.Error(), "invalid device type: invalid_type")
+	assert.Contains(t, err.Error(), "invalid device type: 99")
 }
 
 func TestOpenPort_TestByteDevicePanics(t *testing.T) {
@@ -84,24 +87,6 @@ func TestOpenPort_TCPDeviceFails(t *testing.T) {
 		Address: "localhost:12345",
 	}
 	_, err := common.OpenPort(opts)
-	assert.Error(t, err)
-	assert.Contains(t, err.Error(), "error opening 'localhost:12345':")
-}
-
-func TestNewPort_SerialDeviceFails(t *testing.T) {
-	_, err := common.NewPort("/dev/nonexistent", "serial", 9600, 8, 1, "N")
-	assert.Error(t, err)
-	assert.Contains(t, err.Error(), "error opening '/dev/nonexistent':")
-}
-
-func TestNewPort_HidRawDeviceFails(t *testing.T) {
-	_, err := common.NewPort("/dev/nonexistent_hidraw", "hidraw", 9600, 8, 1, "N")
-	assert.Error(t, err)
-	assert.Contains(t, err.Error(), "error opening '/dev/nonexistent_hidraw':")
-}
-
-func TestNewPort_TCPDeviceFails(t *testing.T) {
-	_, err := common.NewPort("localhost:12345", "tcp", 9600, 8, 1, "N")
 	assert.Error(t, err)
 	assert.Contains(t, err.Error(), "error opening 'localhost:12345':")
 }

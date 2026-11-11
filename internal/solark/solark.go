@@ -1,3 +1,4 @@
+// Package solark implements Modbus register reading for Sol-Ark inverters.
 package solark
 
 import (
@@ -9,6 +10,7 @@ import (
 	"wombatt/internal/modbus"
 )
 
+// RunCommands executes the requested Sol-Ark commands over port.
 func RunCommands(ctx context.Context, port common.Port, protocol string, id uint8, commands []string) ([]any, []error) {
 	return modbus.RunCommands(ctx, port, protocol, id, commands, func(reader modbus.RegisterReader, id uint8, cmd string) (any, error) {
 		switch cmd {

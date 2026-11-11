@@ -6,7 +6,6 @@ import (
 	"encoding/hex"
 	"fmt"
 	"io"
-	"log"
 	"log/slog"
 	"os"
 	"reflect"
@@ -19,6 +18,7 @@ import (
 	"go.bug.st/serial"
 )
 
+// ModbusReadCmd holds the flags for the modbus-read command.
 type ModbusReadCmd struct {
 	Address          string `short:"p" required:"" help:"Port or TCP address used for communication"`
 	ID               uint8  `required:"" help:"Device ID"`
@@ -32,6 +32,7 @@ type ModbusReadCmd struct {
 	OutputFormatFile string `short:"O" help:"Output format file for the registers read"`
 }
 
+// Help returns the extended help text for the modbus-read command.
 func (cmd *ModbusReadCmd) Help() string {
 	return `The registers read are written as a hexadecimal dump. For a custom
 	output, use the '-o' or '--output-format. The format syntax is a
@@ -78,20 +79,21 @@ func (cmd *ModbusReadCmd) Help() string {
 	`
 }
 
-func (cmd *ModbusReadCmd) Run(globals *Globals) error {
+// Run executes the modbus-read command.
+func (cmd *ModbusReadCmd) Run() error {
 	if cmd.ID == 0 || cmd.ID > 247 {
-		log.Fatal("id must be between 1 and 247")
+		return fmt.Errorf("id must be between 1 and 247")
 	}
 	if cmd.Count > 125 {
-		log.Fatal("count must be <= 125")
+		return fmt.Errorf("count must be <= 125")
 	}
 	if cmd.OutputFormat != "" && cmd.OutputFormatFile != "" {
-		log.Fatal("only one of -o and -O can be used")
+		return fmt.Errorf("only one of -o and -O can be used")
 	}
 	if cmd.OutputFormatFile != "" {
 		f, err := readOutputFormatFile(cmd.OutputFormatFile)
 		if err != nil {
-			log.Fatalf("error reading output format file '%v': %v", cmd.OutputFormatFile, err)
+			return fmt.Errorf("error reading output format file '%v': %w", cmd.OutputFormatFile, err)
 		}
 		cmd.OutputFormat = f
 	}
@@ -107,7 +109,7 @@ func (cmd *ModbusReadCmd) Run(globals *Globals) error {
 	defer port.Close()
 	reader, err := modbus.Reader(port, cmd.Protocol, "")
 	if err != nil {
-		log.Fatal(err.Error())
+		return err
 	}
 	readFunc := reader.ReadHoldingRegisters
 	if cmd.RegisterType == "input" {
@@ -116,13 +118,13 @@ func (cmd *ModbusReadCmd) Run(globals *Globals) error {
 	data, err := readFunc(cmd.ID, cmd.Start, cmd.Count)
 	if err != nil {
 		slog.Error("error reading registers", "address", cmd.Address, "error", err)
-		log.Fatal(err.Error())
+		return err
 	}
 	if cmd.OutputFormat == "" {
 		fmt.Printf("%v ID#%d:\n%s\n", cmd.Address, cmd.ID, hex.Dump(data))
 	} else {
 		if err := printRegisters(os.Stdout, cmd.OutputFormat, data); err != nil {
-			log.Fatal(err.Error())
+			return err
 		}
 	}
 	return nil

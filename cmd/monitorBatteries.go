@@ -3,7 +3,6 @@ package cmd
 import (
 	"context"
 	"fmt"
-	"log"
 	"log/slog"
 	"time"
 
@@ -16,6 +15,7 @@ import (
 	"go.bug.st/serial"
 )
 
+// MonitorBatteriesCmd holds the flags for the monitor-batteries command.
 type MonitorBatteriesCmd struct {
 	MQTTFlags `embed:""`
 
@@ -41,19 +41,10 @@ type batteryInfo struct {
 	Info any
 }
 
-func (cmd *MonitorBatteriesCmd) Run(globals *Globals, ctx context.Context) error {
-	var webServer *web.Server
-	if len(cmd.WebServerAddress) > 0 {
-		webServer = web.NewServer(cmd.WebServerAddress, "/battery/")
-		if err := webServer.Start(); err != nil {
-			log.Fatalf("%v", err)
-		}
-		defer func() {
-			slog.Info("shutting down web server...")
-			sdCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-			defer cancel()
-			_ = webServer.Shutdown(sdCtx)
-		}()
+// Run executes the monitor-batteries command.
+func (cmd *MonitorBatteriesCmd) Run(ctx context.Context) error {
+	if cmd.WebServerAddress == "" && cmd.MQTTBroker == "" {
+		return fmt.Errorf("need at least MQTT or web server argument to publish info to")
 	}
 	battery, err := bms.Instance(string(cmd.BMSType))
 	if err != nil {
@@ -62,21 +53,29 @@ func (cmd *MonitorBatteriesCmd) Run(globals *Globals, ctx context.Context) error
 	if cmd.Protocol == "auto" {
 		cmd.Protocol = battery.DefaultProtocol(cmd.DeviceType)
 	}
+	var webServer *web.Server
+	if len(cmd.WebServerAddress) > 0 {
+		webServer = web.NewServer(cmd.WebServerAddress, "/battery/")
+		if err := webServer.Start(); err != nil {
+			return err
+		}
+		defer func() {
+			slog.Info("shutting down web server...")
+			sdCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			_ = webServer.Shutdown(sdCtx)
+		}()
+	}
 	var mqttChannel chan *batteryInfo
 	if cmd.MQTTBroker != "" {
 		mqttChannel = make(chan *batteryInfo, len(cmd.ID))
 		client, err := mqttha.Connect(cmd.MQTTBroker, cmd.MQTTUser, cmd.MQTTPassword)
 		if err != nil {
-			log.Fatalf("error connecting to MQTT broker at %s: %v\n", cmd.MQTTBroker, err)
+			return fmt.Errorf("error connecting to MQTT broker at %s: %w", cmd.MQTTBroker, err)
 		}
 		defer client.Disconnect(250 * time.Millisecond)
-		go mqttPublish(ctx, client, mqttChannel, cmd, battery.InfoInstance())
-	}
-	if webServer == nil && mqttChannel == nil {
-		log.Fatalf("need at least MQTT or web server argument to publish info to.\n")
-	}
-	if mqttChannel != nil {
 		defer close(mqttChannel)
+		go mqttPublish(ctx, client, mqttChannel, cmd, battery.InfoInstance())
 	}
 	portOptions := &common.PortOptions{
 		Address:     cmd.Address,

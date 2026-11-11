@@ -17,6 +17,7 @@ import (
 	"wombatt/internal/common"
 )
 
+// RunCommands executes each PI30 command in commands sequentially over port.
 func RunCommands(ctx context.Context, port common.Port, commands []string) ([]any, []error) {
 	var result []any
 	var resultErr []error
@@ -42,6 +43,7 @@ func RunCommands(ctx context.Context, port common.Port, commands []string) ([]an
 	return result, resultErr
 }
 
+// RunCommand sends a single PI30 command with up to 3 attempts and decodes its response.
 func RunCommand(ctx context.Context, port io.ReadWriter, cmd string) (any, error) {
 	var lastErr error
 	for attempt := range 3 {
@@ -96,6 +98,7 @@ func exchange(port io.ReadWriter, cmd string) ([]string, error) {
 	return resp, nil
 }
 
+// StructForCommand returns a pointer to the response struct corresponding to cmd.
 func StructForCommand(cmd string) any {
 	var result any
 	switch cmd {
@@ -252,7 +255,7 @@ func crc(data []byte) uint16 {
 	crc := xmodemCRC(data)
 	low := crc & 0xff
 	if low == 0x28 || low == 0x0D || low == 0x0A {
-		crc += 1
+		crc++
 	}
 	high := crc >> 8
 	if high == 0x28 || high == 0x0D || high == 0x0A {

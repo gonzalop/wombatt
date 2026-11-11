@@ -1,3 +1,4 @@
+// Package cmd implements the wombatt CLI commands.
 package cmd
 
 import (
@@ -12,17 +13,24 @@ var (
 	BuildDate = ""
 )
 
+// Globals holds global CLI flags shared across all commands.
 type Globals struct {
 	Config   kong.ConfigFlag `help:"Location of client config files" type:"path"`
 	LogLevel string          `short:"l" enum:"debug,info,warn,error" help:"Set the logging level (debug|info|warn|error)" default:"info"`
 	Version  VersionFlag     `short:"v" name:"version" help:"Print version information and quit"`
 }
 
+// VersionFlag prints version info and exits when set.
 type VersionFlag bool
 
-func (v VersionFlag) Decode(ctx *kong.DecodeContext) error { return nil }
-func (v VersionFlag) IsBool() bool                         { return true }
-func (v VersionFlag) BeforeApply(app *kong.Kong, vars kong.Vars) error {
+// Decode is a no-op decoder for the boolean version flag.
+func (v VersionFlag) Decode(_ *kong.DecodeContext) error { return nil }
+
+// IsBool marks VersionFlag as a boolean flag for Kong.
+func (v VersionFlag) IsBool() bool { return true }
+
+// BeforeApply prints the version and exits before command execution.
+func (v VersionFlag) BeforeApply(app *kong.Kong, _ kong.Vars) error {
 	if BuildDate != "" {
 		fmt.Printf("%s (built %s)\n", Version, BuildDate)
 	} else {
@@ -32,6 +40,7 @@ func (v VersionFlag) BeforeApply(app *kong.Kong, vars kong.Vars) error {
 	return nil
 }
 
+// CLI defines the top-level command structure parsed by Kong.
 type CLI struct {
 	Globals
 

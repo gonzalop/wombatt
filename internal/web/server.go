@@ -1,3 +1,4 @@
+// Package web provides an HTTP server for battery/inverter status pages and Prometheus metrics.
 package web
 
 import (
@@ -36,6 +37,7 @@ var metricNameSanitizer = regexp.MustCompile(`[^a-zA-Z0-9_]`)
 
 type page map[string]any
 
+// Server serves battery and inverter status pages and Prometheus metrics over HTTP.
 type Server struct {
 	root string
 
@@ -47,6 +49,7 @@ type Server struct {
 	server  *http.Server
 }
 
+// NewServer creates a new HTTP Server listening on address and serving data under root.
 func NewServer(address string, root string) *Server {
 	p := make(map[string]page)
 	rp := make(map[string]map[string]any)
@@ -68,6 +71,7 @@ func NewServer(address string, root string) *Server {
 	}
 }
 
+// Start binds the TCP listener and begins serving HTTP requests in the background.
 func (ls *Server) Start() error {
 	ln, err := net.Listen("tcp", ls.address)
 	if err != nil {
@@ -86,7 +90,7 @@ func (ls *Server) Start() error {
 	})
 
 	go func() {
-		fmt.Printf("Listening on %v\n", ln.Addr())
+		slog.Info("web server listening", "address", ln.Addr())
 		if err := ls.server.Serve(ln); err != nil && err != http.ErrServerClosed {
 			slog.Error("error calling TCP Serve", "error", err)
 		}
@@ -94,10 +98,12 @@ func (ls *Server) Start() error {
 	return nil
 }
 
+// Shutdown gracefully shuts down the HTTP server.
 func (ls *Server) Shutdown(ctx context.Context) error {
 	return ls.server.Shutdown(ctx)
 }
 
+// Publish updates the published page and metric values for name, or removes it if data is nil.
 func (ls *Server) Publish(name string, data any) {
 	name = ls.root + name
 	if data == nil {
@@ -155,7 +161,8 @@ func (ls *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	slog.Debug("served from web", "url", path)
 }
 
-func (ls *Server) ServeMetrics(w http.ResponseWriter, r *http.Request) {
+// ServeMetrics writes all numeric published fields in Prometheus text exposition format.
+func (ls *Server) ServeMetrics(w http.ResponseWriter, _ *http.Request) {
 	// Render under the lock but write after releasing it, so a slow client
 	// can't block Publish (and the pollers behind it).
 	var buf bytes.Buffer

@@ -1,3 +1,4 @@
+// Package mqttha publishes Home Assistant MQTT discovery and sensor state messages.
 package mqttha
 
 import (
@@ -13,6 +14,7 @@ import (
 	"github.com/gonzalop/mq"
 )
 
+// Publish options for retain and topic aliasing.
 const (
 	NoRetain     = false
 	Retain       = true
@@ -20,6 +22,7 @@ const (
 	TopicAlias   = true
 )
 
+// Client wraps an MQTT v5 client for Home Assistant publishing.
 type Client struct {
 	client *mq.Client
 }
@@ -141,6 +144,7 @@ func (c *Client) PublishDiscovery(ctx context.Context, topic string, data map[st
 	return c.PublishMap(ctx, topic, compactData, Retain, NoTopicAlias)
 }
 
+// Disconnect closes the MQTT connection within timeout.
 func (c *Client) Disconnect(timeout time.Duration) {
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
