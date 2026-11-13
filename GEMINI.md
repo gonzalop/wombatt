@@ -7,7 +7,12 @@ Go application for querying and monitoring solar inverters and battery managemen
 - **Entrypoint & Commands**: `main.go` and `cmd/`.
 - **Core Logic**: `internal/` (protocols and hardware drivers, e.g., `bms`, `eg4_18kpv`, `solark`).
 - **Protocol Documentation**: Reference PDFs are located under `docs/ref/`.
-- **Build & Tasks**: Defined in `Makefile` (`make build`, `make test`, `make lint`).
+- **Build & Tasks (`Makefile`)**: Supports `V=0` (default one-line-per-op), `V=1` (tool summaries), and `V=2` (verbose):
+  - `make` (`fix`, `fmt`, `lint`, `build`, `test`) / `make full` (adds `clean`, `vuln`, `coverage`)
+  - `make build` (or `make wombatt`), `make container`, `make push-container`
+  - `make test` (`go test -race`), `make test-short`, `make benchmark`, `make coverage`, `make coverage-html`
+  - `make lint` (`go vet`, `revive -set_exit_status`, `staticcheck`), `make vuln` (`govulncheck`)
+  - `make fmt` (`gofmt`), `make fix` (`go fix`), `make install-tools`, `make clean`
 
 ## Workflow & Safety Rules
 

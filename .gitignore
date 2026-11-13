@@ -2,5 +2,8 @@ build/
 .gograph/
 release/
 test/
+coverage.out
+coverage.html
+coverage.txt
 wombatt
 *.swp

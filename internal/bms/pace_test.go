@@ -33,24 +33,22 @@ func TestPaceBMS_ReadInfo(t *testing.T) {
 	bms := bms_pkg.NewPace()
 
 	expectedInfo := bms_pkg.PaceBatteryInfo{
-		PaceModbusBatteryInfo: bms_pkg.PaceModbusBatteryInfo{
-			Current:           1000,
-			Voltage:           5120,
-			SOC:               80,
-			SOH:               95,
-			RemainingCapacity: 5000,
-			FullCapacity:      6000,
-			DesignCapacity:    6000,
-			CycleCounts:       100,
-			WarningFlag:       0x01,
-			ProtectionFlag:    0x02,
-			StatusFlag:        0x04,
-			BalanceStatus:     0x08,
-			CellVoltages:      [16]uint16{3200, 3201, 3202, 3203, 3204, 3205, 3206, 3207, 3208, 3209, 3210, 3211, 3212, 3213, 3214, 3215},
-			CellTemps:         [4]int16{250, 260, 270, 280},
-			MOSFETTemp:        300,
-			EnvTemp:           200,
-		},
+		Current:           1000,
+		Voltage:           5120,
+		SOC:               80,
+		SOH:               95,
+		RemainingCapacity: 5000,
+		FullCapacity:      6000,
+		DesignCapacity:    6000,
+		CycleCounts:       100,
+		WarningFlag:       0x01,
+		ProtectionFlag:    0x02,
+		StatusFlag:        0x04,
+		BalanceStatus:     0x08,
+		CellVoltages:      [16]uint16{3200, 3201, 3202, 3203, 3204, 3205, 3206, 3207, 3208, 3209, 3210, 3211, 3212, 3213, 3214, 3215},
+		CellTemps:         [4]int16{250, 260, 270, 280},
+		MOSFETTemp:        300,
+		EnvTemp:           200,
 	}
 
 	var buf bytes.Buffer
