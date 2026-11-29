@@ -5,7 +5,7 @@ go 1.27
 require (
 	github.com/alecthomas/kong v1.17.0
 	github.com/alecthomas/kong-yaml v0.2.0
-	github.com/gonzalop/mq v0.12.0
+	github.com/gonzalop/mq v0.13.0
 	github.com/stretchr/testify v1.12.1
 	go.bug.st/serial v1.8.0
 )
