@@ -35,4 +35,10 @@ func TestDiscoveryConfig(t *testing.T) {
 			t.Errorf("config[%q] = %v; want %v", k, config[k], want)
 		}
 	}
+
+	quoted := DiscoveryConfig(map[string]string{"name": "Today's Export Energy to Grid"}, "ha/sensor/x_info/state", "x_today", nil)
+	wantTpl := `{{ value_json['Today\'s Export Energy to Grid'] }}`
+	if quoted["value_template"] != wantTpl {
+		t.Errorf("value_template = %q; want %q", quoted["value_template"], wantTpl)
+	}
 }

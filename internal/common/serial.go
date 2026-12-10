@@ -93,10 +93,10 @@ type PortOptions struct {
 	ReadTimeout time.Duration // ReadTimeout specifies the timeout when reading from the device.
 }
 
-var deviceOpen = map[DeviceType]func(*PortOptions) (Port, error){
-	TestByteDevice: func(*PortOptions) (Port, error) { panic("can't open a test device") },
-	SerialDevice:   openSerial,
-	HidRawDevice:   openHidRaw,
+var deviceOpen = map[DeviceType]func(context.Context, *PortOptions) (Port, error){
+	TestByteDevice: func(context.Context, *PortOptions) (Port, error) { panic("can't open a test device") },
+	SerialDevice:   func(_ context.Context, opts *PortOptions) (Port, error) { return openSerial(opts) },
+	HidRawDevice:   func(_ context.Context, opts *PortOptions) (Port, error) { return openHidRaw(opts) },
 	TCPDevice:      openTCP,
 }
 
@@ -205,13 +205,13 @@ func openHidRaw(opts *PortOptions) (Port, error) {
 }
 
 // openTCP opens a TCP connection based on the provided options.
-func openTCP(opts *PortOptions) (Port, error) {
+func openTCP(ctx context.Context, opts *PortOptions) (Port, error) {
 	slog.Debug("dialing TCP server", "address", opts.Address)
 	timeout := 3 * time.Second
 	if opts.ReadTimeout > 0 {
 		timeout = opts.ReadTimeout
 	}
-	conn, err := net.DialTimeout("tcp", opts.Address, timeout)
+	conn, err := (&net.Dialer{Timeout: timeout}).DialContext(ctx, "tcp", opts.Address)
 	if err != nil {
 		return nil, err
 	}
@@ -240,11 +240,15 @@ type Port interface {
 
 // OpenPort opens a device.
 func OpenPort(opts *PortOptions) (Port, error) {
+	return openPort(context.Background(), opts)
+}
+
+func openPort(ctx context.Context, opts *PortOptions) (Port, error) {
 	open := deviceOpen[opts.Type]
 	if open == nil {
 		return nil, fmt.Errorf("invalid device type: %v", opts.Type)
 	}
-	c, err := open(opts)
+	c, err := open(ctx, opts)
 	if err != nil {
 		return nil, fmt.Errorf("error opening '%s': %w", opts.Address, err)
 	}
@@ -260,8 +264,15 @@ func OpenPortWithBackoff(ctx context.Context, opts *PortOptions, d time.Duration
 	start := time.Now()
 	delay := 500 * time.Millisecond
 	for {
-		port, err := OpenPort(opts)
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		port, err := openPort(ctx, opts)
 		if err == nil {
+			if cerr := ctx.Err(); cerr != nil {
+				_ = port.Close()
+				return nil, cerr
+			}
 			return port, nil
 		}
 		elapsed := time.Since(start)

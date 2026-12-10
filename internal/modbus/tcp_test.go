@@ -33,12 +33,12 @@ func TestTCPReadHoldingRegisters(t *testing.T) {
 			errstr: "unexpected transaction ID: got 0x0001; want 0x0002",
 		},
 		{
-			resp:   "000303040506", // no bytes after length
+			resp:   "000303040006", // no bytes after length
 			errstr: "EOF",
 		},
 		{
-			resp:   "00040304050607",
-			errstr: "short frame: read 1, want at least 1286 bytes",
+			resp:   "00040304000607",
+			errstr: "short frame: read 1, want at least 6 bytes",
 		},
 		{
 			resp:   "0005", // incomplete header
@@ -107,5 +107,24 @@ func TestTCP_UnitIDMismatch(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "unexpected unit ID") {
 		t.Errorf("expected error containing 'unexpected unit ID', got: %v", err)
+	}
+}
+
+func TestTCP_LengthOverflow(t *testing.T) {
+	for _, raw := range []string{
+		"00010000fffe", // Length 0xFFFE: previously wrapped uint16(Length+2) to 0 and panicked
+		"00010000ffff", // Length 0xFFFF: previously wrapped uint16(Length+2) to 1 and panicked
+		"0001000000ff", // Length 255: exceeds MaxRTUFrameLength-2 (254)
+	} {
+		t.Run(raw, func(t *testing.T) {
+			resp, _ := hex.DecodeString(raw)
+			port := common.NewTestPort(bytes.NewReader(resp), io.Discard, common.TCPDevice)
+			tcp, _ := Reader(port, TCPProtocol, "")
+			tid.Store(0)
+			_, err := tcp.ReadHoldingRegisters(1, 0, 1)
+			if err == nil || !strings.Contains(err.Error(), "invalid frame length") {
+				t.Fatalf("expected invalid frame length error, got: %v", err)
+			}
+		})
 	}
 }

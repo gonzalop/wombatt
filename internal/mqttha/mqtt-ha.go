@@ -109,6 +109,8 @@ func Key(name string) string {
 	return strings.Trim(invalidKeyChars.ReplaceAllString(name, "_"), "_")
 }
 
+var jinjaQuoteReplacer = strings.NewReplacer(`\`, `\\`, `'`, `\'`)
+
 // DiscoveryConfig returns the Home Assistant discovery config for one struct
 // field, as described by the field info from common.TraverseStruct.
 func DiscoveryConfig(info map[string]string, stateTopic, uniqueID string, device map[string]any) map[string]any {
@@ -119,7 +121,7 @@ func DiscoveryConfig(info map[string]string, stateTopic, uniqueID string, device
 		"name":              strings.ReplaceAll(name, "_", " "),
 		"default_entity_id": "sensor." + strings.ToLower(uniqueID),
 		"unique_id":         uniqueID,
-		"value_template":    fmt.Sprintf("{{ value_json['%s'] }}", name),
+		"value_template":    fmt.Sprintf("{{ value_json['%s'] }}", jinjaQuoteReplacer.Replace(name)),
 		"device":            device,
 	}
 	if dclass := info["dclass"]; dclass != "" {

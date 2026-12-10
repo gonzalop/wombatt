@@ -61,7 +61,7 @@ func (cmd *BatteryInfoCmd) Run(ctx context.Context) error {
 				return nil
 			}
 			failed = errors.Join(failed, fmt.Errorf("error getting info of ID#%d: %w", id, err))
-			if err := port.ReopenWithBackoff(ctx); err != nil {
+			if err := bms.ReopenPort(ctx, port); err != nil {
 				slog.Error("failed reopening port", "port", portOptions.Address, "error", err)
 			}
 			continue
@@ -75,7 +75,7 @@ func (cmd *BatteryInfoCmd) Run(ctx context.Context) error {
 				return nil
 			}
 			failed = errors.Join(failed, fmt.Errorf("error getting extra info of ID#%d: %w", id, err))
-			if err := port.ReopenWithBackoff(ctx); err != nil {
+			if err := bms.ReopenPort(ctx, port); err != nil {
 				slog.Error("failed reopening port (extra)", "port", portOptions.Address, "error", err)
 			}
 			continue

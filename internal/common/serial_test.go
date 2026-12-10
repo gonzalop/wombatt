@@ -261,3 +261,46 @@ func TestTCPSetReadTimeoutZeroClearsDeadline(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Equal(t, "late", string(buf[:n]))
 }
+
+func TestReopenWithBackoff_CancelledContextDoesNotLeak(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+
+	accepted := make(chan net.Conn, 2)
+	go func() {
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			accepted <- c
+		}
+	}()
+
+	port, err := common.OpenPort(&common.PortOptions{
+		Type:        common.TCPDevice,
+		Address:     ln.Addr().String(),
+		ReadTimeout: 50 * time.Millisecond,
+	})
+	assert.NoError(t, err)
+	defer port.Close()
+
+	first := <-accepted
+	defer first.Close()
+
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	err = port.ReopenWithBackoff(ctx)
+	assert.ErrorIs(t, err, context.Canceled)
+
+	select {
+	case second := <-accepted:
+		_ = second.Close()
+		t.Fatal("ReopenWithBackoff opened a new connection despite cancelled context")
+	default:
+	}
+}

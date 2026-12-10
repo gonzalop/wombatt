@@ -7,6 +7,8 @@ import (
 	"errors"
 	"io"
 	"reflect"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -260,4 +262,67 @@ type testReader struct {
 
 func (r *testReader) ReadHoldingRegisters(_ uint8, _ uint16, _ uint8) ([]byte, error) {
 	return r.data, nil
+}
+
+type reopenOrderPort struct {
+	*common.TestPort
+	closeOnce sync.Once
+	closed    chan struct{}
+	gen       atomic.Int32
+}
+
+func (p *reopenOrderPort) Close() error {
+	p.closeOnce.Do(func() { close(p.closed) })
+	return nil
+}
+
+func (p *reopenOrderPort) ReopenWithBackoff(context.Context) error {
+	p.gen.Add(1)
+	return nil
+}
+
+type reopenOrderReader struct {
+	modbus.RegisterReader
+	entered     chan struct{}
+	closed      <-chan struct{}
+	port        *reopenOrderPort
+	genAtFinish atomic.Int32
+}
+
+func (r *reopenOrderReader) ReadHoldingRegisters(_ uint8, _ uint16, _ uint8) ([]byte, error) {
+	close(r.entered)
+	<-r.closed
+	r.genAtFinish.Store(r.port.gen.Load())
+	return nil, io.EOF
+}
+
+func TestReopenPort_WaitsForTimedOutRead(t *testing.T) {
+	port := &reopenOrderPort{
+		TestPort: common.NewTestPort(bytes.NewReader(nil), io.Discard, common.SerialDevice),
+		closed:   make(chan struct{}),
+	}
+	reader := &reopenOrderReader{
+		entered: make(chan struct{}),
+		closed:  port.closed,
+		port:    port,
+	}
+
+	ctx1, cancel1 := context.WithCancel(t.Context())
+	go func() {
+		<-reader.entered
+		cancel1()
+	}()
+
+	if _, err := readWithTimeout(ctx1, reader, time.Second, 1, 0, 1); err == nil {
+		t.Fatal("expected canceled read error")
+	}
+	if err := ReopenPort(t.Context(), port); err != nil {
+		t.Fatalf("ReopenPort returned error: %v", err)
+	}
+	if got := port.gen.Load(); got != 1 {
+		t.Fatalf("expected port generation 1 after reopen, got %d", got)
+	}
+	if got := reader.genAtFinish.Load(); got != 0 {
+		t.Fatalf("stale read observed reopened port generation %d, want 0", got)
+	}
 }

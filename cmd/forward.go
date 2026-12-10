@@ -31,11 +31,14 @@ func (cmd *ForwardCmd) Run(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("error initializing: %w", err)
 	}
+	defer controller.Close()
+	defer subordinate.Close()
 	// Closing the ports unblocks any pending read once we are asked to stop.
-	context.AfterFunc(ctx, func() {
+	stop := context.AfterFunc(ctx, func() {
 		controller.Close()
 		subordinate.Close()
 	})
+	defer stop()
 	cmd.run(ctx, controller, subordinate)
 	return nil
 }

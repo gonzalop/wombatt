@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"wombatt/internal/common"
 	"wombatt/internal/modbus"
 )
 
@@ -132,6 +133,15 @@ func readModbusStruct(ctx context.Context, result any, reader modbus.RegisterRea
 // readMu serializes reads so a read abandoned on timeout finishes before the
 // next one touches the shared port. The port's own read timeout bounds the wait.
 var readMu sync.Mutex
+
+// ReopenPort closes port to unblock any timed-out BMS read still in flight,
+// waits for that read to release readMu, and reopens the port with backoff.
+func ReopenPort(ctx context.Context, port common.Port) error {
+	_ = port.Close()
+	readMu.Lock()
+	defer readMu.Unlock()
+	return port.ReopenWithBackoff(ctx)
+}
 
 func readWithTimeout(ctx context.Context, reader modbus.RegisterReader, timeout time.Duration, id uint8, start uint16, quantityOrCommand uint8) ([]byte, error) {
 	tctx, cancel := context.WithTimeout(ctx, timeout)

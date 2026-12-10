@@ -73,9 +73,16 @@ func (cmd *MonitorBatteriesCmd) Run(ctx context.Context) error {
 		if err != nil {
 			return fmt.Errorf("error connecting to MQTT broker at %s: %w", cmd.MQTTBroker, err)
 		}
-		defer client.Disconnect(250 * time.Millisecond)
-		defer close(mqttChannel)
-		go mqttPublish(ctx, client, mqttChannel, cmd, battery.InfoInstance())
+		done := make(chan struct{})
+		defer func() {
+			close(mqttChannel)
+			<-done
+			client.Disconnect(250 * time.Millisecond)
+		}()
+		go func() {
+			defer close(done)
+			mqttPublish(ctx, client, mqttChannel, cmd, battery.InfoInstance())
+		}()
 	}
 	portOptions := &common.PortOptions{
 		Address:     cmd.Address,
@@ -126,7 +133,7 @@ func monitorBatteries(ctx context.Context, mqttChannel chan *batteryInfo, webSer
 			if webServer != nil {
 				webServer.Publish(fmt.Sprintf("%d", id), nil) // Don't keep serving stale data.
 			}
-			if err := port.ReopenWithBackoff(ctx); err != nil {
+			if err := bms.ReopenPort(ctx, port); err != nil {
 				slog.Error("error reopening", "error", err)
 			}
 			select {
@@ -139,11 +146,15 @@ func monitorBatteries(ctx context.Context, mqttChannel chan *batteryInfo, webSer
 		if ctx.Err() != nil {
 			return
 		}
-		if mqttChannel != nil {
-			mqttChannel <- &batteryInfo{uint8(id), info}
-		}
 		if webServer != nil {
 			webServer.Publish(fmt.Sprintf("%d", id), info)
+		}
+		if mqttChannel != nil {
+			select {
+			case mqttChannel <- &batteryInfo{uint8(id), info}:
+			default:
+				slog.Warn("dropping battery MQTT update; publisher is behind", "battery-id", id)
+			}
 		}
 		success = append(success, id)
 		select {
@@ -161,6 +172,9 @@ func monitorBatteries(ctx context.Context, mqttChannel chan *batteryInfo, webSer
 func mqttPublish(ctx context.Context, client *mqttha.Client, ch chan *batteryInfo, cmd *MonitorBatteriesCmd, emptyInfo any) {
 	createDiscoveryConfig(ctx, client, cmd, emptyInfo)
 	for bi := range ch {
+		if ctx.Err() != nil {
+			return
+		}
 		config := make(map[string]any)
 		f := func(info map[string]string, value any) {
 			config[info["name"]] = value
@@ -190,6 +204,9 @@ func addDiscoveryConfig(ctx context.Context, client *mqttha.Client, cmd *Monitor
 		"model":       cmd.BMSType,
 	}
 	f := func(info map[string]string, _ any) {
+		if ctx.Err() != nil {
+			return
+		}
 		name := mqttha.Key(info["name"])
 		uniqueID := fmt.Sprintf("%s_battery_%d_%s", cmd.MQTTPrefix, id, name)
 		config := mqttha.DiscoveryConfig(info, stateTopic, uniqueID, device)
