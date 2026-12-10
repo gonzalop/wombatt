@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"net"
+	"sync"
 	"testing"
 	"time"
 
@@ -82,13 +83,20 @@ func TestOpenPort_HidRawDeviceFails(t *testing.T) {
 }
 
 func TestOpenPort_TCPDeviceFails(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr := ln.Addr().String()
+	ln.Close()
+
 	opts := &common.PortOptions{
 		Type:    common.TCPDevice,
-		Address: "localhost:12345",
+		Address: addr,
 	}
-	_, err := common.OpenPort(opts)
+	_, err = common.OpenPort(opts)
 	assert.Error(t, err)
-	assert.Contains(t, err.Error(), "error opening 'localhost:12345':")
+	assert.Contains(t, err.Error(), "error opening '"+addr+"':")
 }
 
 func TestOpenPortWithBackoffStopsOnCancel(t *testing.T) {
@@ -114,14 +122,20 @@ func TestTCPReadDeadline(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer ln.Close()
 
-	go func() {
+	done := make(chan struct{})
+	var wg sync.WaitGroup
+	wg.Go(func() {
 		conn, err := ln.Accept()
 		if err == nil {
 			defer conn.Close()
-			time.Sleep(500 * time.Millisecond)
+			<-done
 		}
+	})
+	defer func() {
+		close(done)
+		ln.Close()
+		wg.Wait()
 	}()
 
 	opts := &common.PortOptions{

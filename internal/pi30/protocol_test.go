@@ -7,7 +7,6 @@ import (
 	"os"
 	"strings"
 	"testing"
-	"time"
 
 	"wombatt/internal/common"
 )
@@ -203,11 +202,13 @@ func TestXmodemCRC(t *testing.T) {
 }
 
 type blockingReadWriter struct {
-	readDelay time.Duration
+	onRead func()
 }
 
 func (b *blockingReadWriter) Read(_ []byte) (n int, err error) {
-	time.Sleep(b.readDelay)
+	if b.onRead != nil {
+		b.onRead()
+	}
 	return 0, fmt.Errorf("read timeout")
 }
 
@@ -216,21 +217,25 @@ func (b *blockingReadWriter) Write(p []byte) (n int, err error) {
 }
 
 func TestRunCommand_ContextCancellation(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 
-	rw := &blockingReadWriter{readDelay: 80 * time.Millisecond}
-	start := time.Now()
+	readFinished := false
+	rw := &blockingReadWriter{
+		onRead: func() {
+			cancel()
+			readFinished = true
+		},
+	}
 	_, err := RunCommand(ctx, rw, "QPIGS")
-	elapsed := time.Since(start)
 
 	if err == nil {
-		t.Fatal("expected error on context timeout")
+		t.Fatal("expected error on context cancellation")
 	}
 	if !strings.Contains(err.Error(), "timed out") {
 		t.Errorf("expected timeout error, got: %v", err)
 	}
-	if elapsed < 70*time.Millisecond {
-		t.Errorf("expected RunCommand to wait for worker goroutine, elapsed: %v", elapsed)
+	if !readFinished {
+		t.Errorf("expected RunCommand to wait for port Read to finish")
 	}
 }

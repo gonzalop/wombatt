@@ -75,6 +75,7 @@ function processDeviceData(data) {
         cells: [],
         other: {}
     };
+    const metricEntries = {};
 
     // Helper to extract numeric value from string with unit (e.g. "53.2V")
     const extractVal = (str) => {
@@ -120,23 +121,21 @@ function processDeviceData(data) {
             lowerKey === 'battery_voltage' ||
             lowerKey === 'voltage') {
             processed.metrics.voltage = extractVal(value);
+            metricEntries[key] = value;
         }
         // Current
         else if (lowerKey === 'pack_current' ||
             lowerKey === 'battery current' ||
             lowerKey === 'current') {
             processed.metrics.current = extractVal(value);
-        }
-        // Power
-        else if (lowerKey === 'power' ||
-            lowerKey === 'battery power') {
-            processed.metrics.power = extractVal(value);
+            metricEntries[key] = value;
         }
         // SOC
         else if (lowerKey === 'soc' ||
             lowerKey === 'state of charge' ||
             (lowerKey === 'battery capacity' && typeof value === 'string' && value.includes('%'))) {
             processed.metrics.soc = extractVal(value);
+            metricEntries[key] = value;
         }
         // Cycles
         else if (lowerKey === 'cycle_counts' ||
@@ -167,18 +166,6 @@ function processDeviceData(data) {
             lowerKey.includes('inverter')) {
             if (processed.type === 'UNKNOWN') processed.type = 'INVERTER';
             processed.other[key] = value;
-
-            // Capture specific inverter metrics
-            if (lowerKey.includes('load') && lowerKey.includes('percentage')) {
-                processed.metrics.loadPercent = extractVal(value);
-            }
-            if (lowerKey.includes('pv') && lowerKey.includes('power')) {
-                // Sum PV power if multiple
-                processed.metrics.pvPower = (processed.metrics.pvPower || 0) + extractVal(value);
-            }
-            if (lowerKey.includes('ac output') && lowerKey.includes('voltage')) {
-                processed.metrics.acVoltage = extractVal(value);
-            }
         }
         // Temperature
         // Try to match specific temperature fields
@@ -206,6 +193,10 @@ function processDeviceData(data) {
             processed.other[key] = value;
         }
     });
+
+    if (processed.type === 'INVERTER') {
+        Object.assign(processed.other, metricEntries);
+    }
 
     // Sort cells by ID
     processed.cells.sort((a, b) => a.id - b.id);
@@ -248,26 +239,7 @@ function renderDashboard(devices) {
         // 2. Content based on type
         let contentHtml = '';
 
-        if (type === 'INVERTER') {
-            // INVERTER LAYOUT
-            const loadPercent = !isNaN(metrics.loadPercent) ? metrics.loadPercent : 0;
-            const pvPower = !isNaN(metrics.pvPower) ? metrics.pvPower : 0;
-            const acVoltage = !isNaN(metrics.acVoltage) ? metrics.acVoltage : 0;
-            const voltage = !isNaN(metrics.voltage) ? metrics.voltage : 0; // Battery voltage often in inverters too
-
-            // Load Color
-            let loadClass = 'low'; // reusing soc classes for green/orange/red logic but inverted meaning usually
-            if (loadPercent > 80) loadClass = 'low'; // "low" class is red in css (from SOC context)? check style. css usually 'low' soc is bad (red). 
-            // actually for SOC: low (<20) is red, medium (<50) yellow, high green.
-            // For load: low load is green, high load is red. 
-            // So we can map: low load -> high soc class (green), high load -> low soc class (red).
-            let loadColorClass = 'high';
-            if (loadPercent > 50) loadColorClass = 'medium';
-            if (loadPercent > 80) loadColorClass = 'low';
-
-            contentHtml = ``;
-
-        } else {
+        if (type !== 'INVERTER') {
             // BATTERY / DEFAULT LAYOUT
             const soc = metrics.soc !== undefined && !isNaN(metrics.soc) ? metrics.soc : 0;
             const voltage = !isNaN(metrics.voltage) ? formatNumber(metrics.voltage, 2) : '--';

@@ -197,10 +197,14 @@ func TestBatteryInfo(t *testing.T) {
 
 type blockingReader struct {
 	modbus.RegisterReader
+	started chan struct{}
 	blockCh chan struct{}
 }
 
 func (b *blockingReader) ReadHoldingRegisters(_ uint8, _ uint16, _ uint8) ([]byte, error) {
+	if b.started != nil {
+		close(b.started)
+	}
 	if b.blockCh != nil {
 		<-b.blockCh
 	}
@@ -227,15 +231,24 @@ func TestReadWithTimeout_ContextCancellation(t *testing.T) {
 }
 
 func TestReadWithTimeout_DoesNotDeadlockNextCall(t *testing.T) {
+	started := make(chan struct{})
 	blockCh := make(chan struct{})
-	reader := &blockingReader{blockCh: blockCh}
+	reader := &blockingReader{started: started, blockCh: blockCh}
 
-	// Call 1 times out quickly (50ms), leaving reader blocked until blockCh is closed.
-	ctx1, cancel1 := context.WithTimeout(t.Context(), 50*time.Millisecond)
+	// Call 1 cancels once reader is actively blocked inside ReadHoldingRegisters,
+	// leaving the worker goroutine holding readMu until blockCh is closed.
+	ctx1, cancel1 := context.WithCancel(t.Context())
 	defer cancel1()
-	_, err := readWithTimeout(ctx1, reader, 50*time.Millisecond, 1, 0, 10)
+	go func() {
+		select {
+		case <-started:
+			cancel1()
+		case <-ctx1.Done():
+		}
+	}()
+	_, err := readWithTimeout(ctx1, reader, 2*time.Second, 1, 0, 10)
 	if err == nil {
-		t.Fatal("expected timeout error on first call")
+		t.Fatal("expected cancellation error on first call")
 	}
 
 	// Unblock Call 1 so it completes and releases readMu.
@@ -243,10 +256,10 @@ func TestReadWithTimeout_DoesNotDeadlockNextCall(t *testing.T) {
 
 	// Call 2 with a responsive reader must succeed and not be deadlocked.
 	responsiveReader := &testReader{data: []byte{0x01, 0x02}}
-	ctx2, cancel2 := context.WithTimeout(t.Context(), 300*time.Millisecond)
+	ctx2, cancel2 := context.WithTimeout(t.Context(), 2*time.Second)
 	defer cancel2()
 
-	data, err := readWithTimeout(ctx2, responsiveReader, 250*time.Millisecond, 1, 0, 10)
+	data, err := readWithTimeout(ctx2, responsiveReader, 2*time.Second, 1, 0, 10)
 	if err != nil {
 		t.Fatalf("second call failed unexpectedly: %v", err)
 	}

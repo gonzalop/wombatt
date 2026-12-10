@@ -172,7 +172,9 @@ func printRegisters(w io.Writer, format string, data []byte) error {
 					return err
 				}
 			case 1: // name
-				name = toTitleCase(f)
+				if f != "" {
+					name = toTitleCase(f)
+				}
 			case 2:
 				if f != "" {
 					tag = fmt.Sprintf(`unit:"%s"`, f)

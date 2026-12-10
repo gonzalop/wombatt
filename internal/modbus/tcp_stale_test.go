@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"io"
 	"net"
+	"sync"
 	"testing"
 	"time"
 
@@ -18,16 +19,19 @@ func TestTCPDropsLateReply(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer ln.Close()
 
-	go func() {
+	sent := make(chan struct{})
+	var wg sync.WaitGroup
+	wg.Go(func() {
 		conn, err := ln.Accept()
 		if err != nil {
+			close(sent)
 			return
 		}
 		defer conn.Close()
 		// A late reply with a transaction ID nobody is waiting for.
 		_, _ = conn.Write([]byte{0xbe, 0xef, 0, 0, 0, 5, 1, 3, 2, 0, 9})
+		close(sent)
 		req := make([]byte, 12)
 		if _, err := io.ReadFull(conn, req); err != nil {
 			return
@@ -38,6 +42,10 @@ func TestTCPDropsLateReply(t *testing.T) {
 		resp.Write([]byte{1, 3, 2})    // unit ID, function, byte count
 		_ = binary.Write(&resp, binary.BigEndian, uint16(0x1234))
 		_, _ = conn.Write(resp.Bytes())
+	})
+	defer func() {
+		ln.Close()
+		wg.Wait()
 	}()
 
 	port, err := common.OpenPort(&common.PortOptions{Type: common.TCPDevice, Address: ln.Addr().String(), ReadTimeout: time.Second})
@@ -45,7 +53,7 @@ func TestTCPDropsLateReply(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer port.Close()
-	time.Sleep(50 * time.Millisecond) // Let the late reply arrive.
+	<-sent // Wait for the late reply to be written.
 
 	data, err := NewTCP(port).ReadHoldingRegisters(1, 0, 1)
 	if err != nil {

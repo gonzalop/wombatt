@@ -29,6 +29,14 @@ func TestPrintRegisters(t *testing.T) {
 		t.Errorf("got %q, want %q", out.String(), want)
 	}
 
+	out.Reset()
+	if err := printRegisters(&out, "u16::V:0.01", data[:2]); err != nil {
+		t.Fatal(err)
+	}
+	if want := "Field_0: 32.77V\n"; out.String() != want {
+		t.Errorf("omitted name: got %q, want %q", out.String(), want)
+	}
+
 	for _, format := range []string{"u16:a:b:c:d:e", "nope", "u32,u32,u32"} {
 		if err := printRegisters(io.Discard, format, data); err == nil {
 			t.Errorf("format %q: got no error, want one", format)
