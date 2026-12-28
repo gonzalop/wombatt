@@ -94,13 +94,13 @@ wombatt:
 
 container: ## Build the container image
 	@echo "Building container..."
+	$(Q) podman manifest rm --ignore $(BINARY):$(VERSION)
 	$(Q) podman build --platform linux/amd64,linux/arm64,linux/arm/v7 --build-arg VERSION=$(VERSION) --build-arg DATE=$(DATE) --manifest $(BINARY):$(VERSION) .
-	$(Q) podman build --platform linux/amd64,linux/arm64,linux/arm/v7 --build-arg VERSION=$(VERSION) --build-arg DATE=$(DATE) --manifest $(BINARY):latest .
 
 push-container: ## Push the container image to the registry
 	@echo "Pushing container..."
 	$(Q) podman manifest push $(BINARY):$(VERSION) docker://$(REGISTRY)/$(IMAGE):$(VERSION)
-	$(Q) podman manifest push $(BINARY):latest docker://$(REGISTRY)/$(IMAGE):latest
+	$(Q) podman manifest push $(BINARY):$(VERSION) docker://$(REGISTRY)/$(IMAGE):latest
 
 test: ## Run unit tests with race detector
 	@echo "Running tests..."
