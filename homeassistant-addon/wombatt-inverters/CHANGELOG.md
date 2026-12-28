@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.10.0 - 2026-12-28
+
+### 🐛 Bug Fixes
+- **Modbus TCP Frame Length Panic**: Bound MBAP frame lengths to 3–254 bytes so malformed `0xFFFE`/`0xFFFF` lengths return an error instead of overflowing `uint16` and panicking.
+- **Port Reopen Races & Leaks**: Track reopen generations so concurrent reconnects do not tear down freshly opened ports, prevent port leaks on context cancellation, and use `DialContext` for TCP connections.
+- **PI30 Nil Receiver Panic**: Guard `(*pi30.QPIGSResponse).Valid` against nil receivers during response validation.
+- **MQTT & Home Assistant Discovery**: Escape backslashes and single quotes in Home Assistant `value_template` strings so sensor names with apostrophes produce valid Jinja2; wait for the MQTT publisher to finish before disconnecting and abort discovery loops promptly on cancellation.
+- **Web Dashboard**: Keep battery voltage, current, and SOC visible on inverter cards.
+- **Serial Read Timeout**: Preserve `ReadTimeout` when opening serial ports.
+
+### 🛠 Maintenance
+- Updated to Go 1.27 and migrated to `encoding/json/v2`.
+- Improved CLI error handling and added unit tests for port reopens, PI30 validation, and MQTT discovery.
+- **Dependency Updates**:
+  - Updated `github.com/gonzalop/mq` to v0.14.0.
+  - Updated `golang.org/x/sys` to v0.51.0.
+
 ## 0.9.0 - 2026-11-04
 
 ### ⚠️ Breaking Changes

@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.10.0 - 2026-12-28
+
+### 🐛 Bug Fixes
+- **Modbus TCP Frame Length Panic**: Bound MBAP frame lengths to 3–254 bytes so malformed `0xFFFE`/`0xFFFF` lengths return an error instead of overflowing `uint16` and panicking.
+- **LFP4 Bus Framing**: Validate the start-of-frame marker (`0x7e`) and battery address (`ADR`) in LFP4 responses so late replies on shared buses are not attributed to the wrong battery ID.
+- **Port Reopen Races & Leaks**: Serialize BMS port reopens and track reopen generations so concurrent reconnects do not tear down freshly opened ports or let stale I/O touch a new handle; prevent port leaks on context cancellation and use `DialContext` for TCP connections.
+- **MQTT & Home Assistant Discovery**: Escape backslashes and single quotes in Home Assistant `value_template` strings so sensor names with apostrophes produce valid Jinja2; wait for the MQTT publisher to finish before disconnecting, abort discovery loops promptly on cancellation, and drop overflow battery updates when MQTT is stalled so web/metrics polling does not freeze.
+- **Web Dashboard**: Stop hiding Power / Battery Power on battery cards.
+- **Serial Read Timeout**: Preserve `ReadTimeout` when opening serial ports.
+
+### 🛠 Maintenance
+- Updated to Go 1.27 and migrated to `encoding/json/v2`.
+- Improved CLI error handling and added unit tests for concurrent port reopens, LFP4 frame errors, and MQTT discovery.
+- **Dependency Updates**:
+  - Updated `github.com/gonzalop/mq` to v0.14.0.
+  - Updated `golang.org/x/sys` to v0.51.0.
+
 ## 0.9.0 - 2026-11-04
 
 ### ⚠️ Breaking Changes
