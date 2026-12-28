@@ -2,8 +2,13 @@ package cmd
 
 import (
 	"context"
+	"errors"
+	"net"
+	"net/http"
+	"net/http/httptest"
 	"regexp"
 	"testing"
+	"time"
 
 	"wombatt/internal/bms"
 	"wombatt/internal/common"
@@ -12,6 +17,7 @@ import (
 	"wombatt/internal/mqttha"
 	"wombatt/internal/pi30"
 	"wombatt/internal/solark"
+	"wombatt/internal/web"
 )
 
 // Home Assistant only accepts these characters in discovery object ids.
@@ -115,5 +121,125 @@ func TestCmdRunErrors(t *testing.T) {
 				t.Fatalf("expected error, got nil")
 			}
 		})
+	}
+}
+
+func TestValidateResponses(t *testing.T) {
+	existingErr := errors.New("read failed")
+	tests := []struct {
+		name     string
+		resp     any
+		initErr  error
+		wantNil  bool
+		wantErr  bool
+		wantSame error
+	}{
+		{
+			name:    "valid QPIGS kept",
+			resp:    &pi30.QPIGSResponse{GridVoltage: 120.0, GridFrequency: 60.0},
+			wantNil: false,
+			wantErr: false,
+		},
+		{
+			name:    "invalid zero QPIGS cleared",
+			resp:    &pi30.QPIGSResponse{},
+			wantNil: true,
+			wantErr: true,
+		},
+		{
+			name:     "invalid QPIGS preserves existing error",
+			resp:     &pi30.QPIGSResponse{},
+			initErr:  existingErr,
+			wantNil:  true,
+			wantErr:  true,
+			wantSame: existingErr,
+		},
+		{
+			name:    "typed-nil QPIGS cleared without panic",
+			resp:    (*pi30.QPIGSResponse)(nil),
+			wantNil: true,
+			wantErr: true,
+		},
+		{
+			name:    "non-checker response kept",
+			resp:    &pi30.Q1Response{},
+			wantNil: false,
+			wantErr: false,
+		},
+		{
+			name:     "untyped nil kept",
+			resp:     nil,
+			initErr:  existingErr,
+			wantNil:  true,
+			wantErr:  true,
+			wantSame: existingErr,
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			m := &inverterMonitor{Commands: []string{"QPIGS"}}
+			r := &cmdResponse{Responses: []any{tc.resp}, Errors: []error{tc.initErr}, monitor: m}
+			r.ValidateResponses()
+			if (r.Responses[0] == nil) != tc.wantNil {
+				t.Errorf("response = %v, wantNil = %v", r.Responses[0], tc.wantNil)
+			}
+			if (r.Errors[0] != nil) != tc.wantErr {
+				t.Errorf("error = %v, wantErr = %v", r.Errors[0], tc.wantErr)
+			}
+			if tc.wantSame != nil && !errors.Is(r.Errors[0], tc.wantSame) {
+				t.Errorf("error = %v, want %v", r.Errors[0], tc.wantSame)
+			}
+		})
+	}
+}
+
+func TestRunInverterMonitorOpenFailureClearsStaleData(t *testing.T) {
+	// Grab an unused TCP port so OpenPort fails immediately.
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr := ln.Addr().String()
+	ln.Close()
+
+	srv := web.NewServer("", "/inverter/")
+	m := &inverterMonitor{
+		Device:       addr,
+		Commands:     []string{"QPIGS"},
+		MQTTTag:      "inv1",
+		InverterType: "pi30",
+		webServer:    srv,
+	}
+	srv.Publish("1/QPIGS", &pi30.QPIGSResponse{GridVoltage: 120.0, GridFrequency: 60.0})
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	cmd := &MonitorInvertersCmd{
+		DeviceType:   "tcp",
+		ReadTimeout:  100 * time.Millisecond,
+		PollInterval: 5 * time.Second,
+	}
+	errCh := make(chan error, 1)
+	go func() {
+		errCh <- runInverterMonitor(ctx, cmd, nil, []*inverterMonitor{m})
+	}()
+
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		rec := httptest.NewRecorder()
+		srv.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/inverter/1/QPIGS", nil))
+		if rec.Code == http.StatusNotFound {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("stale web entry was not cleared; last status = %d", rec.Code)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+
+	cancel()
+	if err := <-errCh; err != nil {
+		t.Fatalf("runInverterMonitor returned %v, want nil", err)
 	}
 }

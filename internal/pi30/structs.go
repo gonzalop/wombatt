@@ -62,6 +62,9 @@ type QPIGSResponse struct {
 
 // Valid reports whether the QPIGSResponse contains non-zero voltage/frequency data.
 func (q *QPIGSResponse) Valid() bool {
+	if q == nil {
+		return false
+	}
 	// Some times one of two inverters has mostly zeroes in its QPIGS response
 	return (q.GridVoltage != 0.0 && q.GridFrequency != 0.0) ||
 		(q.ACOutputVoltage != 0.0 && q.ACOutputFrequency != 0.0)

@@ -18,6 +18,7 @@ import (
 
 func TestBatteryInfo(t *testing.T) {
 	tests := []struct {
+		id       uint8
 		resp     string // hex-encoded response
 		isExtra  bool
 		protocol string
@@ -25,6 +26,7 @@ func TestBatteryInfo(t *testing.T) {
 		value    any
 	}{
 		{
+			id:       2,
 			resp:     "02034e14f600780d1a0d190d1b0d1b0d1a0d1b0d1a0d1b0d1a0d1b0d1a0d1a0d1a0d1b0d1a0d1a0019001b0018006100640064006100010000000000000000000b15752a00181818180000001003e800004e71",
 			protocol: modbus.RTUProtocol,
 			bmsType:  "EG4LLv2",
@@ -55,6 +57,7 @@ func TestBatteryInfo(t *testing.T) {
 			},
 		},
 		{
+			id:       2,
 			resp:     "02032e4c46502d35312e325631303041682d56312e3000000000005a3032543034323032322d31302d32360000000000004818",
 			isExtra:  true,
 			protocol: modbus.RTUProtocol,
@@ -70,6 +73,7 @@ func TestBatteryInfo(t *testing.T) {
 		},
 		// lifepowerv2 tests are the same as the EG4LLv2 tests except for their bmsType
 		{
+			id:       2,
 			resp:     "02034e14f600780d1a0d190d1b0d1b0d1a0d1b0d1a0d1b0d1a0d1b0d1a0d1a0d1a0d1b0d1a0d1a0019001b0018006100640064006100010000000000000000000b15752a00181818180000001003e800004e71",
 			protocol: modbus.RTUProtocol,
 			bmsType:  "lifepowerv2",
@@ -100,6 +104,7 @@ func TestBatteryInfo(t *testing.T) {
 			},
 		},
 		{
+			id:       2,
 			resp:     "02032e4c46502d35312e325631303041682d56312e3000000000005a3032543034323032322d31302d32360000000000004818",
 			isExtra:  true,
 			protocol: modbus.RTUProtocol,
@@ -114,6 +119,7 @@ func TestBatteryInfo(t *testing.T) {
 			},
 		},
 		{
+			id:       1,
 			resp:     "7e32303031344130304130434130313031313030433534304338313043383130433832304338313043383130433831304338313043383230433832304338323043383230433832304338323043383230433745303430424344304243443042434430424344304244373042443730303030313346443030303032373130303030303046303030303030363430433832304335343030324530424344304243443030303030303135303030303030334330303030303030413030303030303144303030303030303030303030303030303030303230303144443330300d",
 			protocol: modbus.Lifepower4Protocol,
 			bmsType:  "lifepower4",
@@ -142,6 +148,7 @@ func TestBatteryInfo(t *testing.T) {
 			},
 		},
 		{
+			id:       1,
 			resp:     "7e323030313441303037303534303130313130303030303030303030303030303030303030303030303030303030303030303030343030303030303030303030303030303030393030303030303030303030313033303030303030303030303030454443340d",
 			isExtra:  true,
 			protocol: modbus.Lifepower4Protocol,
@@ -181,9 +188,9 @@ func TestBatteryInfo(t *testing.T) {
 			if reflect.TypeOf(inst.InfoInstance()) != reflect.TypeOf(tt.value) {
 				t.Errorf("wrong instance type (%d). want %v; got %v", tid, reflect.TypeOf(bat), reflect.TypeOf(tt.value))
 			}
-			bat, err = inst.ReadInfo(t.Context(), reader, 2, 1*time.Second)
+			bat, err = inst.ReadInfo(t.Context(), reader, tt.id, 1*time.Second)
 		} else {
-			bat, err = inst.ReadExtraInfo(t.Context(), reader, 2, 1*time.Second)
+			bat, err = inst.ReadExtraInfo(t.Context(), reader, tt.id, 1*time.Second)
 		}
 		if err != nil {
 			t.Fatalf("error reading battery info (%d): %v", tid, err)

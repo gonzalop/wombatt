@@ -121,8 +121,9 @@ type internalPort struct {
 	ReadWriteCloser io.ReadWriteCloser
 	*PortOptions
 
-	mu       sync.Mutex // For protecting ReadWriteCloser pointer access
-	reopenMu sync.Mutex // For serializing ReopenWithBackoff
+	mu        sync.Mutex // For protecting ReadWriteCloser pointer and reopenGen access
+	reopenGen uint64
+	reopenMu  sync.Mutex // For serializing ReopenWithBackoff
 }
 
 func (p *internalPort) Read(b []byte) (n int, err error) {
@@ -296,8 +297,19 @@ func (p *internalPort) Type() DeviceType {
 // ReopenWithBackoff attempts to close the current port and then re-open it
 // with an exponential backoff strategy until it succeeds.
 func (p *internalPort) ReopenWithBackoff(ctx context.Context) error {
+	p.mu.Lock()
+	gen := p.reopenGen
+	p.mu.Unlock()
+
 	p.reopenMu.Lock()
 	defer p.reopenMu.Unlock()
+
+	p.mu.Lock()
+	alreadyReopened := p.ReadWriteCloser != nil && p.reopenGen != gen
+	p.mu.Unlock()
+	if alreadyReopened {
+		return nil
+	}
 
 	p.close()
 	port, err := OpenPortWithBackoff(ctx, p.PortOptions, 0)
@@ -310,6 +322,7 @@ func (p *internalPort) ReopenWithBackoff(ctx context.Context) error {
 		} else {
 			p.ReadWriteCloser = port
 		}
+		p.reopenGen++
 		p.mu.Unlock()
 	}
 	return err

@@ -66,8 +66,8 @@ func (t *LFP4) readRegisters(id uint8, _ uint16, cid2 uint8) ([]byte, error) {
 }
 
 // ReadResponse reads and validates an ASCII LFP4 response frame from the port.
-func (t *LFP4) ReadResponse(_ uint8) ([]byte, error) {
-	header, length, err := t.readHeader()
+func (t *LFP4) ReadResponse(id uint8) ([]byte, error) {
+	header, length, err := t.readHeader(id)
 	if err != nil {
 		return nil, err
 	}
@@ -84,10 +84,20 @@ func (t *LFP4) ReadResponse(_ uint8) ([]byte, error) {
 	return ascii, err
 }
 
-func (t *LFP4) readHeader() ([]byte, uint16, error) {
-	header := make([]byte, 13) // 1 byte for SOI; 2 for each of VER, ADR, CIR1, and RTN; 4 for LENGTH
+func (t *LFP4) readHeader(id uint8) ([]byte, uint16, error) {
+	header := make([]byte, 13) // 1 byte for SOI; 2 for each of VER, ADR, CID1, and RTN; 4 for LENGTH
 	if _, err := io.ReadFull(t.port, header); err != nil {
 		return nil, 0, err
+	}
+	if header[0] != 0x7e {
+		return nil, 0, fmt.Errorf("invalid SOI: got 0x%02x, want 0x7e", header[0])
+	}
+	adr, err := asciiToBin(header[3:5])
+	if err != nil {
+		return nil, 0, err
+	}
+	if adr != int(id) {
+		return nil, 0, fmt.Errorf("unexpected battery id: got %d, want %d", adr, id)
 	}
 	// Check RTN
 	ret, err := asciiToBin(header[7:9])

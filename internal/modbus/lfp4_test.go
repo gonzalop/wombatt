@@ -3,7 +3,9 @@ package modbus
 import (
 	"bytes"
 	"encoding/hex"
+	"fmt"
 	"io"
+	"strings"
 	"testing"
 
 	"wombatt/internal/common"
@@ -102,13 +104,13 @@ func TestLFP4ReadHoldingRegisters(t *testing.T) {
 			dataResp: "303130313130303030303030303030303030303030303030303030303030303030303030303030343030303030303030303030303030303030393030303030303030303030313033303030303030303030303030",
 		},
 		{
-			id:      1,
+			id:      3,
 			cid2:    0x42,
 			rawResp: "7e323030333441303430303030",
 			errText: "invalid CID2",
 		},
 		{
-			id:      1,
+			id:      3,
 			cid2:    0x42,
 			rawResp: "7e323030333441303830303030",
 			errText: "unknown error code 0x08",
@@ -139,5 +141,72 @@ func TestLFP4ReadHoldingRegisters(t *testing.T) {
 		} else if !bytes.Equal(data, dataResp) {
 			t.Errorf("test %d got \n'%s'; want \n'%s'", tid, hex.EncodeToString(data), hex.EncodeToString(dataResp))
 		}
+	}
+}
+
+func makeLFP4Frame(prefix string) []byte {
+	b := []byte(prefix)
+	return append(b, fmt.Sprintf("%04X\r", lfp4Checksum(b))...)
+}
+
+func TestLFP4ResponseErrors(t *testing.T) {
+	tests := []struct {
+		name    string
+		id      uint8
+		raw     []byte
+		wantErr string
+	}{
+		{
+			name:    "wrong battery ID",
+			id:      2,
+			raw:     makeLFP4Frame("~20014A000000"),
+			wantErr: "unexpected battery id: got 1, want 2",
+		},
+		{
+			name:    "bad SOI",
+			id:      1,
+			raw:     makeLFP4Frame("!20014A000000"),
+			wantErr: "invalid SOI",
+		},
+		{
+			name:    "bad LCHKSUM",
+			id:      1,
+			raw:     makeLFP4Frame("~20014A00F000"),
+			wantErr: "LCHKSUM error",
+		},
+		{
+			name:    "bad CHKSUM",
+			id:      1,
+			raw:     []byte("~20014A0000000000\r"),
+			wantErr: "CHKSUM error",
+		},
+		{
+			name:    "truncated body",
+			id:      1,
+			raw:     []byte("~20014A00E00200"),
+			wantErr: "unexpected EOF",
+		},
+		{
+			name:    "invalid hex payload",
+			id:      1,
+			raw:     makeLFP4Frame("~20014A00E002ZZ"),
+			wantErr: "error decoding ascii data",
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			port := common.NewTestPort(bytes.NewReader(tc.raw), io.Discard, 0)
+			r, err := Reader(port, "lifepower4", "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, err = r.ReadHoldingRegisters(tc.id, 0, 0x42)
+			if err == nil {
+				t.Fatalf("expected error containing %q, got nil", tc.wantErr)
+			}
+			if !strings.Contains(err.Error(), tc.wantErr) {
+				t.Errorf("got error %q, want substring %q", err.Error(), tc.wantErr)
+			}
+		})
 	}
 }
